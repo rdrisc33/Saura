@@ -13,6 +13,7 @@ class WireItem(QGraphicsLineItem):
         self.li2 = None 
                     
     def mousePressEvent(self, event): 
+        super().mousePressEvent(event)# 
         self._dragStart = event.scenePos()
         self.connectedWiresP1 = dict() # stores wire:anchor key-value pairs. wire:WireItem, anchor: QPointF
         self.connectedWiresP2 = dict()
