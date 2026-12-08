@@ -2,12 +2,13 @@ from utils import *
 from ConnectivityItem import ConnectivityItem
 from Net import Net 
 from NonConnectivityItem import NonConnectivityItem
-
+import itemCollisions 
 
 class Trace(ConnectivityItem, QGraphicsLineItem): 
-    def __init__(self, layers, traceWidth, net=None, parent=None, *args, **kwargs ): 
+    def __init__(self, layers, traceWidth, clearance, net=None, parent=None, *args, **kwargs ): 
 
         self._traceWidth = traceWidth
+        self._clearance = clearance
         super().__init__( layers, parent=parent, *args, **kwargs)
         self._net = net
 
@@ -54,6 +55,27 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
     
         self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable) 
 
+
+    def collidesWithItem(self, item, considerClearance=True):
+        """Returns True if this trace collides with item, else returns False."""
+        
+        # if isinstance(item, Trace):CIRCULAR IMPORTS. Use enum 
+        if item.itemType() == Utils.ItemType.Via:
+            return itemCollisions.viaTraceCollision(self, item, considerClearance)
+        elif item.itemType() == Utils.ItemType.Trace: 
+            return itemCollisions.viaTraceCollision(self, item, considerClearance)
+        elif item.itemType() == Utils.ItemType.Pad:
+            return itemCollisions.tracePadCollision(self, item, considerClearance)
+        elif item.itemType() == Utils.ItemType.Zone:
+            return itemCollisions.traceZoneCollision(self, item, considerClearance)
+        else: 
+            print('ERR: ITEM NOT ASSOCIATED WITH ITEMTYPE')
+        
+    
+    def octagonalBuffer(self, bufferDistance):
+        pass
+         
+        
     def setColor(self, color): 
         self._color = color
         self.setPen(QPen(color, self.traceWidth(), c = self.pen().capStyle()))
@@ -70,13 +92,13 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
         return False 
 
 # def __init__(self, layers, traceWidth, net=Net(), parent=None, *args, **kwargs ): 
-    @classmethod 
-    def fromLine(cls, line, traceWidth , layers, net = None):
-        return cls( line, layers=layers, traceWidth=traceWidth, net=net)
+    # @classmethod 
+    # def fromLine(cls, line, traceWidth , layers, net = None):
+    #     return cls( line, layers=layers, traceWidth=traceWidth, net=net)
 
-    @classmethod
-    def fromPoints(cls, layers, traceWidth, p1, p2): 
-        return cls( x1=p1.x() , y1=p1.y() , x2=p2.x() , y2=p2.y() , layers=layers, traceWidth=traceWidth, )
+    # @classmethod
+    # def fromPoints(cls, layers, traceWidth, p1, p2): 
+    #     return cls( x1=p1.x() , y1=p1.y() , x2=p2.x() , y2=p2.y() , layers=layers, traceWidth=traceWidth, )
 
     def net(self): 
         return self._net
@@ -387,12 +409,12 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
 # add TraceItems to scene, if we were adjusting a trace, based on li123.
         if (self.l1 is not None) and (not self.l1.isNull()):
             if self.li1.line().isNull(): print('WARNING LI1 IS NULL')
-            t1 = Trace(self.layers() , self.traceWidth(), self.net(), None, self.li1.line()) # not out of l1, but out of 1i1.line()
+            t1 = Trace(self.layers() , self.traceWidth(), self.clearance(), self.net(), None, self.li1.line()) # not out of l1, but out of 1i1.line(). Note the line parameter is passed as an *arg; finds its way to QGraphicsLineItem.__init__
             self.scene().addItem(t1)
             
         if (self.l2 is not None) and (not self.l2.isNull()):
             if self.li2.line().isNull(): print('WARNING LI2 IS NULL')
-            t2 = Trace(self.layers() , self.traceWidth(), self.net(), None, self.li2.line())
+            t2 = Trace(self.layers() , self.traceWidth(), self.clearance(), self.net(), None, self.li2.line())
             # t2 = TraceItem(self.traceWidth(), self.layer(), self.li2.line())
 
             # t2.setPen(QPen(Qt.green, self.traceWidth(), c= Qt.RoundCap))
@@ -440,7 +462,7 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
         if line1.length() == 0 or line2.length() == 0: # Note distinction between l123 being of 0 length and li123 being of 0 length. l123 cannot be of 0 length, but li123 can be(and li are not used in this function)
             raise ValueError(f"line1.length(): {line1.length()} line2.length(): {line2.length()} but both lines must be of non-zero length to test intersection")
 
-        intersection_type, intersection_point = line1.intersects(line2) # QLineF.intersects() is highly quirky
+        intersection_type, intersection_point = line1.intersects(line2) # QLineF.intersects() is highly quirky; returns a 2-tuple 
         
         if intersection_type is QLineF.IntersectionType.NoIntersection: 
             return None
@@ -461,6 +483,7 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
             return None 
         elif intersection_type == QLineF.IntersectionType.BoundedIntersection:
             return intersection_point
+        
     @staticmethod 
     def lineOffsetThroughPoint(line , point):
         offset = line.p1() - point
@@ -470,9 +493,9 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
         l = QLineF(p1 , p2) 
         return l
     
-    @classmethod
-    def fromPoints(cls, layers, traceWidth, p1, p2): 
-        return cls( p1, p2, layers=layers, traceWidth=traceWidth )
+    # @classmethod
+    # def fromPoints(cls, layers, traceWidth, p1, p2): 
+    #     return cls( p1, p2, layers=layers, traceWidth=traceWidth )
 
 
     def snapAngleRadians(self , angle, snapTo=math.pi/4): # angle in radians. return angle snapped to nearest multiple of snapTo, default pi/4

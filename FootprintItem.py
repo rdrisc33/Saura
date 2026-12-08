@@ -208,7 +208,7 @@ class FootprintItem(Reference, QGraphicsItem):
     
     def setNets(self):
         self._nets = set()
-        print('FOOTPRINT CHILDITEMSATHAT ARE LAYERSITEMS:')
+        # print('FOOTPRINT CHILDITEMSATHAT ARE CONNECTIVITYITEMS:')
         for childItem in self.childItems(): 
             if not isinstance(childItem, ConnectivityItem):
                 continue 
@@ -426,7 +426,6 @@ class FootprintItem(Reference, QGraphicsItem):
         self.courtyardPathItem().setPen(QPen(Qt.black, 0)) # Note the courtyard is drawn elsewhere, in magenta, as possibly open shapes. The courtyardPathItem is for courtyard collision detection, and is usually invisible, save for debugging. If visible, it appears as same shape as magenta courtyard. They are the same shape, bc couryardPathItem is used for courtyard collision detection
         # self.setCourtyardBounds()
 
-# I think I am seeing 'r' before fp is ever moved so it makes sense that r would be about the origin
 
     @classmethod
     def from_part(cls, part, referenceNumber):
@@ -731,7 +730,8 @@ class FootprintItem(Reference, QGraphicsItem):
 class Pad(ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
 
     def __init__(self, elem, parent): # elem: xml describing this pad. parent: the Footprint to which this pad belongs 
-
+        self._itemType = Utils.ItemType.Pad
+        
         layers = elem.get('layers')
         if layers == '': 
             layers = "F.Cu, F.Paste, F.Mask"

@@ -2,8 +2,10 @@ from utils import *
 from ConnectivityItem import ConnectivityItem 
 from NonConnectivityItem import NonConnectivityItem
 from LayersItem import LayersItem
-
+import Shapes
+import itemCollisions
 from Net import Net 
+
 # When using painter.drawEllipse(), there is an int overload, and a float overload, and Qt will choose which one to use based on whether its passed a QPoint or a QPointF so be sure to use QPointF! 
 class Via(ConnectivityItem, QGraphicsItem):
     def __init__(self, outerDiameter, innerDiameter, clearance=Utils.viaClearance, layers=Utils.copperLayers, net=None,parent=None):# layers : A via may exist on all or some layers, default all # clearance: default 1mm
@@ -21,7 +23,7 @@ class Via(ConnectivityItem, QGraphicsItem):
         self._innerDiameter = innerDiameter
         self._clearance = clearance
 
-        self._boundingRect = QRectF(-(self.outerRadius()+clearance), -(self.outerRadius()+clearance) , self.outerDiameter()+clearance*2 , self.outerDiameter()+clearance*2) # Must include clearance in BR so we can redraw the clearance w/o artifacts.
+        self._boundingRect = QRectF(-(self.outerRadius()+clearance), -(self.outerRadius()+clearance) , self.outerDiameter()+clearance*2 , self.outerDiameter()+clearance*2) # Must include clearance in BR so we can redraw the clearance circle w/o artifacts.
 
 
         self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable)# | QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)  # Cannot set QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges flag in LayersItem, I think bc QGI has not been instantiated by that point 
@@ -31,6 +33,8 @@ class Via(ConnectivityItem, QGraphicsItem):
         self._netItem.setBrush(QColor(0, 0, 0, 100) ) #pale black text
         self.setNet(net)
 
+        self.octagonalBuffer(self.clearance(), 40)
+                
     def boundingRect(self):
         print('VIA.BOUNDINGRECT:', self._boundingRect)
         return self._boundingRect 
@@ -50,6 +54,84 @@ class Via(ConnectivityItem, QGraphicsItem):
         # DrawInner
         painter.setBrush(QColor(255,215,0)) # Gold
         painter.drawEllipse(QPointF(0,0), self.innerRadius(), self.innerRadius())
+
+    def collidesWithItem(self, item, considerClearance=True):
+        """Returns True if this via collides with item, else returns False."""
+        
+        if isinstance(item, Via):
+            return itemCollisions.viaViaCollisions(self, item, considerClearance)
+        
+        
+            
+    def nearestPoint(self, pos=None, line=None): 
+        """Returns the closest point on circle to given pos in scene coordinates. Uses the 'true' circle, not an approximation of a circle with bez curves nor many short lines. Floats obtained w/ 'true' algorithms would differ from floats obtained w/ approximation algos, which raises the question, would a the point returned by this function deterministically test as inside or outside this via? Methinks it would not... which is bad
+        
+        https://stackoverflow.com/questions/300871/best-way-to-find-a-point-on-a-circle-closest-to-a-given-point
+        See shapely.shortest_line -- Can I adapt this for use? 
+        """
+        if pos: 
+            center = self.scenePos() 
+            vecX = pos.x() - center.x() 
+            vecY = pos.y() - center.y() 
+            
+            if vecX == 0 and vecY == 0: # Handle special case when pos equals center; return arbitrary point on circumference
+                vecX = vecY = 1
+                
+            magV = math.sqrt(vecX**2 + vecY**2) 
+
+            return QPointF( center.x() + vecX / magV * self.outerRadius() , center.y() + vecY / magV * self.outerRadius() )
+        elif line: 
+            pass
+
+    def nearestPointToLine(self, line):
+        """Returns a point on this via nearest to line. 
+        Line is defined by two points and of infinite length"""
+        
+
+    def octagonalBuffer(self, clearance, traceWidth): 
+        """Return an octagon buffered from this via by clearance + traceWidth/2. This buffer distance is such that a trace of width traceWidth is correctly spaced from the via. The octagon is used to wrap traces around the via. It is an octagon because edges are at fortyfive degree angles, the same angle as fflines. 
+        
+        Note the via buffered as an octagon keeps the 'true' circle info, because traces are at 45 degrees and so are the octagon's edges. 
+        
+        Formally: Return the regular octagon whose inradius r is equal to (clearance + traceWidth/2)"""
+        
+        bufferDistance = clearance + traceWidth/2
+        r = self.outerRadius() + bufferDistance
+
+        octagon = RegularOctagon.withInradius(r)
+        octagonItem = QGraphicsPolygonItem(octagon.points, self)
+        octagonItem.setPen(QPen(Qt.red, 0))
+        
+        return octagon
+    
+    # def octagonalBuffer(self):
+    #     # See Kicad.pns_utils.ConvexHull
+        
+    #     bufferDistance = self.clearance() + self.scene().traceWidth() / 2
+    #     box = self.boundingRect().adjusted(bufferDistance, bufferDistance, -bufferDistance, -bufferDistance).normalized()
+
+    #     topRightLine = QLineF(box.topRight(), box.topRight() + QPointF(box.height() , -box.height())) 
+    #     nearestPoint = self.nearestPoint(line = topRightLine)
+    #     distance = Utils.distance(nearestPoint, box.topRight())
+    #     moveBy = topRightLine.normalVector().setLength(distance - self.clearance())
+    #     moveBy = QPointF(moveBy.dx() , moveBy.dy() )
+    #     topRightLine = QLineF(topRightLine.p1() + moveBy , topRightLine.p2() + moveBy)
+
+
+    #     path = QPainterPath()
+    #     path.moveTo(topRightLine.p1())
+    #     path.lineTo(topRightLine.p2())
+    #     # path.lineTo(rightLine.p1())
+    #     # path.lineTo(rightLine.p2())
+    #     # path.
+        
+    #     octagonalItem = QGraphicsPathItem(path)
+    #     self.scene().addItem(octagonalItem)
+        
+
+        
+        
+        
         
     def shape(self): 
         path = QPainterPath()
