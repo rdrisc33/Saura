@@ -2,7 +2,8 @@ from utils import *
 from LayersItem import * 
 from Net import Net
 class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRectItem, etc. Not useful by itself
-    def __init__(self, layers, *args, **kwargs):
+    # def __init__(self, layers, net, clearance, *args, **kwargs) # Should CI constructor deal with layers, net and clearance? Unsure
+    def __init__(self, layers, *args, **kwargs): 
         super().__init__(layers, *args, **kwargs)
         # self.mousedOverNet          = Net() 
         self.mousedOverNet          = None
@@ -19,13 +20,52 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         self._id                    = None 
         # self._net                   = Net() 
         self._net                   = None 
-
+        
         # self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)
 
     # def itemChange(change, value):
     #     if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange: 
             
-            
+    def connections(self):
+        """Returns a list of items which are electrically connected with this item. Note that this will include shorts if any are present. Uses layer info and collision checks to determine connections."""
+        connections = [] 
+        hitItems = self.queryRtrees()
+        for hitItem in hitItems: 
+            if hitItem == self: 
+                continue 
+            if self.collidesWithItem(hitItem, considerClearance=False): # 
+                connections.append(hitItem)
+
+ 
+    # def collidesWithItem(self, item, considerClearance=True): # reimplement Qt.collidesWithItem to take layers, 'true' shapes, and clearance into account
+    #     """Returns True if self collides with 'item' else False."""
+        # This would bbe reimplemented at the via/pad/trace/zone level
+        
+    def shorts(self):
+        """returns a list of items which short-circuit with this item. 
+        Determines shorted items based on layers & net and collision checks.
+        This function is used mainly to determine illegal moves."""
+        shorts = []
+        hitItems = self.queryRtrees()
+        for hitItem in hitItems: 
+            if hitItem == self: 
+                continue 
+            if hitItem.net() == self.net(): 
+                continue # Items on the same net are not shorts, these are joinable 
+            elif hitItem.collidesWithItem(self):
+                if hitItem.net() == None and self.net() != None: 
+                    hitItem.setNet(self.net()) # Items of None net take on nonNone nets
+                elif hitItem.net() != None and self.net() == None: 
+                    self.setNet(hitItem.net())
+                else:
+                    shorts.append(hitItem) # items short circuit w/ each other 
+
+        return shorts  # shorts is [], item does not short w/ anything 
+
+    # Some verbiage:      
+    # Collision: Used by Qt. Do two shapes on the scene collide. Accounts not for electrical properties like layer, or net. Default, Qt collision functions test collision on the paths returned by .shape. Paths approximate arcs as bezier curves, and bezier curves as segments. Reimplement to do 'true' collision testing.
+    # Connect: Used by Saura. Do two shapes on the scene electrically connect, based on collision checking, and layers. Two items that connect could be ok, or they could be a short circuit. 
+    # Short: Used by Saura. Do two shapes on the scene electrically connect, when they shouldn't. Based on connections, and net.  (aka net collision)
 
     def resolveNets(self, nets): # Return True if the given list of nets is resolvable with this item
         # nonNullNets = [net for net in nets if not net.isNull()] 
@@ -95,12 +135,9 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         print('CONNECTIVITYITEM.MRE')
         # if ( self.net().isNull() ) and (self.resolvedNet != 'unres olved'): # None nets take on other nets upon mouseRelease
         #     self.setNet(self.resolvedNet)
-        if not self.mousedOverNet.isNull():
+        if self.mousedOverNet is not None:
             self.setNet(self.mousedOverNet)
         super().mouseReleaseEvent(event) 
-        
-    def setBufferDistance(self, bufferDistance):
-        self._bufferDistance = bufferDistance
         
     def bounds(self): 
         return self._bounds
@@ -189,7 +226,10 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         for layer in self.layers(): 
             self.scene().rtrees[layer].insert(self.id() , self.sceneBufferedBounds())
 
-                
+
+    def itemType(self):
+        return self._itemType
+    
     def net(self):
         return self._net 
     def setNet(self, net):
