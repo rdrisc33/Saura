@@ -9,6 +9,7 @@ from Net import Net
 # When using painter.drawEllipse(), there is an int overload, and a float overload, and Qt will choose which one to use based on whether its passed a QPoint or a QPointF so be sure to use QPointF! 
 class Via(ConnectivityItem, QGraphicsItem):
     def __init__(self, outerDiameter, innerDiameter, clearance=Utils.viaClearance, layers=Utils.copperLayers, net=None,parent=None):# layers : A via may exist on all or some layers, default all # clearance: default 1mm
+        self._itemType = Utils.ItemType.Via
         
         super().__init__(layers = layers)
         self.setAcceptHoverEvents(True)
@@ -55,20 +56,33 @@ class Via(ConnectivityItem, QGraphicsItem):
         painter.setBrush(QColor(255,215,0)) # Gold
         painter.drawEllipse(QPointF(0,0), self.innerRadius(), self.innerRadius())
 
-    def collidesWithItem(self, item, considerClearance=True):
+    # def connectsWithItem(self, item): # Implemented in ConnectivityItem 
+
+    def collidesWithItem(self, item, clearance=0): # considerClearance=True):
         """Returns True if this via collides with item, else returns False."""
         
         if isinstance(item, Via):
-            return itemCollisions.viaViaCollisions(self, item, considerClearance)
+            return itemCollisions.viaViaCollisions(self, item, clearance)
+
+        # if isinstance(item, Trace):CIRCULAR IMPORTS. Use enum 
+        if item.itemType() == Utils.ItemType.Via:
+            return itemCollisions.viaViaCollision(self, item, clearance)
+        elif item.itemType() == Utils.ItemType.Trace: 
+            return itemCollisions.viaTraceCollision(self, item, clearance)
+        elif item.itemType() == Utils.ItemType.Pad:
+            return itemCollisions.viaPadCollision(self, item, clearance)
+        elif item.itemType() == Utils.ItemType.Zone:
+            return itemCollisions.viaZoneCollision(self, item, clearance)
+        else: 
+            print('ERR: ITEM NOT ASSOCIATED WITH ITEMTYPE')
         
-        
-            
     def nearestPoint(self, pos=None, line=None): 
         """Returns the closest point on circle to given pos in scene coordinates. Uses the 'true' circle, not an approximation of a circle with bez curves nor many short lines. Floats obtained w/ 'true' algorithms would differ from floats obtained w/ approximation algos, which raises the question, would a the point returned by this function deterministically test as inside or outside this via? Methinks it would not... which is bad
         
         https://stackoverflow.com/questions/300871/best-way-to-find-a-point-on-a-circle-closest-to-a-given-point
         See shapely.shortest_line -- Can I adapt this for use? 
         """
+        
         if pos: 
             center = self.scenePos() 
             vecX = pos.x() - center.x() 

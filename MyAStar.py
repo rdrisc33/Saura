@@ -1,4 +1,4 @@
-# Do not Keep working on rerturning all shortest paths: I figure the best use of all shortest paths is to choose btwn either first shortest path found, or the shortest path with the least vertices... so for now, I can just work with first shortest path found.
+# Do not Keep working on returning all shortest paths: I figure the best use of all shortest paths is to choose btwn either first shortest path found, or the shortest path with the least vertices... so for now, I can just work with first shortest path found.
 # Modify AStar to return all shortest paths. Strategy: when neighbor_node is revisited, IF its g is equal to stored g, find it in the open_dict or closed_dict( may ALWAYS be in open dict?) , and append it's predecessors. Then, after first time goal_node == current_node, reconstruct_paths based on predecessors
 import heapq 
 import math
@@ -177,21 +177,22 @@ def visualize_path(grid, path, closed_dict , open_dict):
     plt.show()
         
 
-### TESTING ###
-# # Create a sample grid
-# grid = np.zeros((20, 20))  # 20x20 grid, all free space initially
-# # Add some obstacles
-# # grid[5:15, 10] = 1  # Vertical wall
-# # grid[5, 5:15] = 1   # Horizontal wall
-# grid[10,10] = 1 
-# # Define start and goal positions
-# start_pos = (2, 2)
-# goal_pos = (18, 18)
-# # Find the path
-# open_dict, closed_dict, path = find_path(grid, start_pos, goal_pos)
+## TESTING ###
 
-# if path:
-#     print(f"Path found with {len(path)} steps!")
-#     visualize_path(grid, path, closed_dict, open_dict)
-# else:
-#     print("No path found!")
+# Create a sample grid
+grid = np.zeros((20, 20))  # 20x20 grid, all free space initially
+# Add some obstacles
+# grid[5:15, 10] = 1  # Vertical wall
+# grid[5, 5:15] = 1   # Horizontal wall
+grid[10,10] = 1 
+# Define start and goal positions
+start_pos = (2, 2)
+goal_pos = (18, 18)
+# Find the path
+open_dict, closed_dict, path = find_path(grid, start_pos, goal_pos)
+
+if path:
+    print(f"Path found with {len(path)} steps!")
+    visualize_path(grid, path, closed_dict, open_dict)
+else:
+    print("No path found!")

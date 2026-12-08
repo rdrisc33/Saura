@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QGraphicsSceneDragDropEvent
 from FootprintItem import *
 import heapq 
 import numpy as np
-from MyAStar import *
+# from MyAStar import *
 from Trace import *
 from ZoneItem import *
 # from LayersItem import LayersEllipseItem, LayersLineItem
@@ -88,8 +88,7 @@ class BoardScene( DrawScene, QGraphicsScene):
         self.addItem(origin_item)
         self.setMode(Utils.BoardSceneMode.NormalMode)
 
-        self.setActiveNet(self._activeNet)
-                                
+        self.setActiveNet(self._activeNet)       
 
     def showingLayers(self): 
         return self._showingLayers
@@ -179,6 +178,12 @@ class BoardScene( DrawScene, QGraphicsScene):
         self.setMode(Utils.BoardSceneMode.NormalMode)
         self.via = None 
 
+    def activeClearance(self):
+        return self._activeClearance 
+    def setActiveClearance(self, activeClearance):
+        self._activeClearance = activeClearance
+        # TODO gotta connect this to a clearance spinBox/comboBox
+        
     def activeNet(self): # The net of the currently selected item. If no selected item, the net of the item beneath seeker center point. Is used to setActiveNet of None-net items and prevent items with unlike nets from connecting
         return self._activeNet 
     
@@ -287,7 +292,7 @@ class BoardScene( DrawScene, QGraphicsScene):
         
 
 
-            
+            # def chainHits(self, layer)
 
 # https://rtree.readthedocs.io/en/stable/tutorial.html
 # [n.object for n in idx.intersection((left, bottom, right, top), objects=True)]
@@ -295,7 +300,7 @@ class BoardScene( DrawScene, QGraphicsScene):
         
 # But what if the item is edited -- what if zone border changes, what if a Trace is shortened? A: delete old item from scene, add new item to scene.
 # bounds: 4-tuple (xmin , ymin , xmax, ymax) aka left top right bottom.
-    # def chainHits(self, bounds): # bounds: 4-tuple (xmin , ymin , xmax, ymax) aka left top right bottom. Most often,this function used with buffered; expanded;inflated,  bounds, buffered by the scene's currently set traceWidth(). This is for rtree hit detection to determine which items(Footprint, Zone, Trace, Via) are in the way of a trace, such that we may construct a graph of those items, to route traces around them. See traceChainHits to search for traces only. 
+    # def chainHits(self, bounds): # bounds: 4-tuple (xmin , ymin , xmax, ymax) aka left top right bottom. Most often,this function used with buffered; expanded;inflated,  bounds, buffered by the scene's currently set traceWidth(). This is for rtree hit detection to determine which items(Pad, Zone, Trace, Via) are in the way of a trace, such that we may construct a graph of those items, to route trace around them. See traceChainHits to search for traces only. 
             
     #     print()
     #     print('CHAINHITS:')
@@ -379,7 +384,7 @@ class BoardScene( DrawScene, QGraphicsScene):
         print()
         print('SELF.STARTPOSIITON:', self.startPosition) 
         # self.ffline = Ffline(QPointF(0,0), QPointF(0,0) , self) 
-        self.ffline = Ffline(self.seeker.scenePos(), self.seeker.scenePos() , self, self.activeNet())
+        self.ffline = Ffline(self.seeker.scenePos(), self.seeker.scenePos(), self.traceWidth(), self.activeClearance(), self.activeNet(), [self.activeLayer()], self)
         
  # A line drawn from position of click to current mouse position. 
         # self._line =  LayersLineItem(['F.Cu'], QLineF(self.seeker.scenePos(), self.seeker.scenePos()))
@@ -436,11 +441,11 @@ class BoardScene( DrawScene, QGraphicsScene):
         print('ADDTRACEMODEMOUSEMOVEEVENT')
         self.joinable = False # flag for if nets are joinable or not 
         if self._line : 
-            self._line.setLine(QLineF(self._line.line().p1() , event.scenePos())) # _line is drawn from SEEKER position of last click to current MOUSE position
+            self._line.setLine(QLineF(self._line.line().p1() , event.scenePos())) # _line is drawn to current CURSOR not seeker position. _line is just for debugging.
 
         previousSeekerPos = self.seeker.scenePos() # Save for possible revert
 
-        self.seeker.setPos(event.scenePos()) # FIRST, we set to the raw event.scenePos(), aka cursor position, and snap to any terminals we find, as long as nets are resolvable. If there's not terminals, then we snap to grid.
+        self.seeker.setPos(event.scenePos()) # FIRST, we set to the raw event.scenePos(), aka cursor position. If there are any terminals at this position, we snap to them, as long as nets are resolvable, otherwise we revert. If there's no terminals, then we snap to grid.
         
         snappedToTerminal = False
         # seekerBounds =  ( self.seeker.boundingRect().left(), self.seeker.boundingRect().top() , self.seeker.boundingRect().right() , self.seeker.boundingRect().bottom() ) NO BAD this gives bounds based on .bR(), which is in local coords; does not reflect any set scene Position
@@ -448,7 +453,8 @@ class BoardScene( DrawScene, QGraphicsScene):
         # seekerBounds = ( r.left(), r.top(), r.right() , r.bottom())
         bounds = self.seeker.sceneBounds()
         print('SEEKERBOUNDS:', bounds)
-        hitItems = self.queryRtrees( bounds, self.activeLayer())
+        hitItems = self.queryRtrees( bounds, self.activeLayer()) 
+        hitItems = [hitItem for hitItem in hitItems if self.seeker.collidesWithItem(hitItem)] # Filter out hitItems outside of seeker circle
         hitItems.sort(key=lambda hitItem: Utils.distance( self.seeker.scenePos(), hitItem.nearestTerminal(self.seeker.scenePos())))
         print('HITITEMS:', hitItems)
         
@@ -608,7 +614,7 @@ class BoardScene( DrawScene, QGraphicsScene):
             self.seeker.setPen(QPen(Qt.red , 0))
         elif mode == Utils.BoardSceneMode.AddViaMode: 
             print('ENTERED ADD VIA MODE')
-            self.via = Via(2,1 , .1, Utils.copperLayers)
+            self.via = Via(40,20 , 4, Utils.copperLayers)
             self.addItem(self.via) 
             self.via.setPos(0,0)
             # self.views()[0].setMouseTracking(True) # mouseMoveEvent fires while no mouse button pressed down 

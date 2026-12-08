@@ -239,7 +239,7 @@ class Symbol(Reference, QGraphicsItem):
             # wireUp(self.mapToScene(pos) , anchor), taking initialDirection and any existing hor/VertWires into account
             startPos    = self.mapToScene(QPointF(*pos))
             endPos      = anchor
-            if initialDirection == 'x': 
+            if (initialDirection == 'x') or (initialDirection == None) : 
                 horWire.setLine(QLineF( startPos , QPointF(endPos.x(), startPos.y()) )  )
                 vertWire.setLine(QLineF( QPointF(endPos.x() , startPos.y()) , endPos) )
 

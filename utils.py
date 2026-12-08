@@ -61,6 +61,12 @@ defaultTraceWidth = .2
     
 class Utils: 
 
+    class ItemType(Enum): # Had a circular import error when using isinstance(item, Trace) in via.py and vv in trace.py. Could move traceviapadzone to CI, or use an enum
+        Via         = 0
+        Trace       = 1
+        Pad         = 2
+        Zone        = 3
+        
     seekerRadius = 20 
     
     class RTreeQueryType(Enum):
@@ -167,6 +173,101 @@ class Utils:
         else: 
             # print('POINT IS WITHIN SEGMENT')
             return True 
+
+# variables representing points are usually indicated as a single capital letter 'A' 'B' 'P'. Variables representing segments are represented by two capital letters 'AB' 'CD'. vectors between points are represented by lowercase of the points 'ab' 'ap' 'cd' 
+
+    @staticmethod 
+    def segmentIntersectsSegment(A, B , C , D): 
+        """Return True/False based on whether segments AB and CD intersect."""
+        o1 = Utils.threePointOrientation(A, B, C)   
+        o2 = Utils.threePointOrientation(A, B, D)
+        o3 = Utils.threePointOrientation(C, D, A)
+        o4 = Utils.threePointOrientation(C, D, B)
+
+        if o1 == 0 and o2 == 0 and o3 == 0 and o4 ==0: 
+
+            # Test if both x and y ranges overlap: One of the ranges will definitely overlap, because the lines are collinear. If both ranges overlap, then the lines intersect
+            x1, y1 = A.toTuple() 
+            x2, y2 = B.toTuple()
+            x3, y3 = C.toTuple()
+            x4, y4 = D.toTuple()
+    
+            xOverlap = Utils.rangesOverlap(x1, x2 , x3 , x4)
+            yOverlap = Utils.rangesOverlap(y1, y2 , y3, y4) 
+            if xOverlap and yOverlap: 
+                return True
+            else: 
+                return o1 != o2 and o3 != o4
+
+    @staticmethod
+    def segmentSegmentIntersectionPoint(A, B, C, D):
+        """
+        Returns a QPointF where segment AB intersects with CD if AB and CD
+        intersect at a single point, else returns None.
+        Note that this function will return None if AB and CD are collinear
+        and overlapping.
+        (Wikipedias page on line line intersection provides code, which I fed to Haiku rather than understanding)
+        """
+        # Wikipedia's variable names: P1 = A, P2 = B, P3 = C, P4 = D
+        x1, y1 = A.x(), A.y()
+        x2, y2 = B.x(), B.y()
+        x3, y3 = C.x(), C.y()
+        x4, y4 = D.x(), D.y()
+
+        # Common denominator. Zero means the lines are parallel or collinear.
+        denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+        if denom == 0:
+            return None
+
+        # Numerators for t and u (Wikipedia's formulas)
+        t_num = (x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)
+        u_num = -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3))
+
+        # Normalize so the denominator is positive. This lets us test
+        # 0 <= t <= 1 and 0 <= u <= 1 without division.
+        if denom < 0:
+            denom, t_num, u_num = -denom, -t_num, -u_num
+
+        if not (0 <= t_num <= denom and 0 <= u_num <= denom):
+            return None
+
+        t = t_num / denom
+        return QPointF(x1 + t * (x2 - x1), y1 + t * (y2 - y1))
+
+    @staticmethod
+    def pointSegmentDistanceSquared(P, A, B):
+        """Returns the distance from point P to the nearest point on segment AB, squared. 
+        It saves compute to leave things squared rather than calculating the sqrt.
+        Note that the dot product of a vector with itself is the length of that vector, squared.
+        """
+        
+        ab = B - A 
+        lengthSquared = QPointF.dotProduct(ab, ab) # The dot product of a vector with itself is its length, squared
+        
+        if lengthSquared == 0.0: # if seg is of length 0: 
+            ap = P - A
+            return QPointF.dotProduct(ap)
+        t = QPointF.dotProduct(P - A) / lengthSquared # t is the projection of AP onto AB, as a proportion of the length of AB
+        t = np.clip(t, 0, 1) # np.clip is a clamp ; bound a value between min and max. clip t between 0 and 1, to keep the proportion between the segment endpoints
+        closest = A + ab*t  # closest point to p is A + vectorab*t
+        d = P - closest # d is the vector between p and the closest point on seg to d.
+        return QPointF.dotProduct(d,d)
+
+    @staticmethod
+    def segmentSegmentDistanceSquared(A, B , C, D): 
+        """ Returns the minimum distance between closed segments AB and CD
+        Returns 0 if the segments intersect, otherwise returns the minimum of the four endpoint-to-other-segment distances.
+        """
+        
+        if Utils.segmentIntersectsSegment(A,B,C,D): # Intersecting lines have a distance of 0 
+            return 0
+
+        return min( Utils.pointSegmentDistanceSquared(A, B, C) ,
+                    Utils.pointSegmentDistanceSquared(A, B, D) ,
+                    Utils.pointSegmentDistanceSquared(C, D, A) , 
+                    Utils.pointSegmentDistanceSquared(C,D , B) )
+        
+
 
     @staticmethod
     def distance(pointA , pointB): 
@@ -404,6 +505,17 @@ class Utils:
             return ( Utils.JunctionType.Intersecting , )
         
         return ( Utils.JunctionType.NonIntersecting , )
+
+    # @staticmethod
+    # def crossProduct(p1, p2, p3): 
+    #     """Returns the cross product (p2-p1) x (p3-p1)."""
+    #     return (p2.y() - p1.y())*(p3.x() - p2.x()) - (p2.x()-p1.x())*(p3.y() - p2.y())
+    @staticmethod 
+    def crossProduct(a,b): 
+        """ Returns the cross product of vector a with vector b. QPoints are used as vectors.
+        The equation for cross product, from wikipedia, is cz = AxBy - AyBx. Here Ax would correspond to a.dx() since a is a QPoint."""
+        
+        return a.dx()*b.dy() -a.dy()*b.dx()
     
     @staticmethod
     def threePointOrientation(p1,p2,p3 , verbose=False): # https://www.geeksforgeeks.org/dsa/orientation-3-ordered-points/ "https://www.scribd.com/document/521718353/2017-04-28-Continuous-Space-Pathfinding" "Continuous Space Pathfinding Daniel Wisdom 28 April 2017"
@@ -412,7 +524,9 @@ class Utils:
         x3,y3 = p3.toTuple()
         
         cross_product = (y2-y1)*(x3-x2) - (x2-x1)*(y3-y2)
-        cross_product = round(cross_product, 12) # Round the cross product  to 12 decimal places. Floats (usually, always) have 16 decimal places. But floats are bad/wrong: .3 * 3 = .9 but python will tell you .3 * 3 = .8999999999999999. So we round.
+        # cross_product = Utils.crossProduct(p2-p1, p3-p1)
+        
+        cross_product = round(cross_product, 12) # Round the cross product  to 12 decimal places. Floats (usually, always) have 16 decimal places. But floats are bad/wrong: .3 * 3 = .9 but python will tell you .3 * 3 = .8999999999999999. So we round. # Why is the rounding needed? 
         if verbose: 
             print('Cross_product:', cross_product)
         if cross_product > 0: # Then cw. 

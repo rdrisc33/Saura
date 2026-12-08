@@ -130,9 +130,9 @@ class SchematicScene(QGraphicsScene):
             print('ESCAPE KEY PRESSED')
         if event.key() == Qt.Key.Key_Delete:
             print('DELETE KEY PRESSED')
+            print('SELECTED ITEMS:', self.selectedItems())
             for item in self.selectedItems():
-
-                if item.reference(): # Then we are a item, we should ALSO delete the SYMBOL w/ corresponding reference_value. 
+                if isinstance(item, Symbol): # Then we are a item, we should ALSO delete the SYMBOL w/ corresponding reference_value. 
                     print(f'ITEM: {item} IS A SYMBOL, deleting from both sch and brd')
                     self.deleteComponent.emit(item.referenceDesignator(), item.referenceNumber()) # Let MMW handle SymbolItem removal, bc we need to remove corresponding footprint too, and we can only reach boardScene through mmw. deleted_item.emit(reference, value).connect(MMW.delete_part) 
                 else: 

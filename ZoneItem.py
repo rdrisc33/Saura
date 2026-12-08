@@ -6,6 +6,8 @@ from shapely.geometry import Polygon
 
 class ZoneItem( ConnectivityItem, QGraphicsPathItem):
     def __init__(self, layer, *args, **kwargs ):
+        self._itemType = Utils.ItemType.Zone
+        
         super().__init__(layer, *args, **kwargs)
         self.setAcceptHoverEvents(True)
 

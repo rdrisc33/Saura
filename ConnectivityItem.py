@@ -1,6 +1,7 @@
 from utils import * 
 from LayersItem import * 
 from Net import Net
+
 class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRectItem, etc. Not useful by itself
     # def __init__(self, layers, net, clearance, *args, **kwargs) # Should CI constructor deal with layers, net and clearance? Unsure
     def __init__(self, layers, *args, **kwargs): 
@@ -20,29 +21,115 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         self._id                    = None 
         # self._net                   = Net() 
         self._net                   = None 
-        
-        # self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)
 
-    # def itemChange(change, value):
-    #     if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange: 
+    def clearanceViolations(self):
+        """Returns a list of all items who have a clearance violation with self. Note that items of the same net are not included, as they are joinable 
+        """
+        violations = [] 
+        hitItems = self.queryRtrees()
+        for hitItem in hitItems: 
+            if hitItem == self: 
+                continue 
+            if self.connectsWithItem(hitItem, considerClearance=True): # 
+                violations.append(hitItem)
+        return violations 
+    
+
+
+
+    def clearanceViolationWithItem(self, item):
+        """Returns True if item and self have a clearance violation.
+        """
+        if not isinstance(item, ConnectivityItem): # CI not LayersItem bc don't care if connect to Footprint--padsTracesZoneViasOtherCopperOnly
+            return False 
+        
+# Ensure layers match
+        layerMatch = False
+        for layer in self.layers(): 
+            for otherLayer in item.layers(): 
+                if layer == otherLayer: 
+                    layerMatch = True 
+
+        if not layerMatch: 
+            return False 
             
-    def connections(self):
-        """Returns a list of items which are electrically connected with this item. Note that this will include shorts if any are present. Uses layer info and collision checks to determine connections."""
+# Check if the shapes collide.
+        if self.collidesWithItem(item, considerClearance=True): 
+            return True 
+        else: 
+            return False 
+
+    def connectsWithItem(self, item):
+        """ -> True if self is electrically connected to other. 
+        Uses layer info and collision checks to determine connections.
+        """
+        # print('CONNECTIVITYITEM.CONNECTSTOITEM')
+
+        if not isinstance(item, ConnectivityItem): # CI not LayersItem bc don't care if connect to Footprint--padsTracesZoneViasOtherCopperOnly
+            return False 
+# Ensure layers match
+        layerMatch = False
+        for layer in self.layers(): 
+            for otherLayer in item.layers(): 
+                if layer == otherLayer: 
+                    layerMatch = True 
+
+        if not layerMatch: 
+            return False 
+        
+# Check if any terminals are equal 
+        for t in self.sceneTerminals():  # Try cheap check: do terminal exact positions match 
+            # print("SELF:", self)
+            # print('SELF.SCENETERMINALS():', self.sceneTerminals())
+            if any(t == otherTerminal for otherTerminal in item.sceneTerminals()): 
+                return True
+             
+# Check if self contains any itemTerminal
+        for otherTerminal in item.sceneTerminals(): # Try cheap-ish check: does shape contain termianal
+            if self.contains(otherTerminal): 
+                return True
+            
+# Check if item contains any selfTerminal
+        for terminal in self.sceneTerminals():
+            if item.contains(terminal):
+                return True 
+            
+# Check if the shapes collide. Goes last b/c expensive
+        if self.collidesWithItem(item, considerClearance=False): 
+            return True 
+        else: 
+            return False 
+
+    def shortsWithItem(self, item):
+        """Returns True if self short circuits, or shorts, with item.
+        If two items are connected, yet their nets are different, that is a short.
+        """
+        if item.net() == self.net(): 
+            return False # Items on the same net are not shorts, these are joinable 
+        
+        if  self.connectsWithItem(item):
+            if item.net() == None and self.net() != None: # Unsure if None-net checking should be done here, I think it ought to be handled before getting to this point. Keep just in case 
+                item.setNet(self.net())
+                return False 
+            elif item.net() != None and self.net() == None: 
+                self.setNet(item.net())
+                return False 
+            else: 
+                return True # items short circuit w/ each other; the items connect yet nets are different.
+            
+    def connecteds(self):
+        """Returns a list of items which are electrically connected with this item. Note that this will include shorts if any are present. Note return includes only immediate connections;  degree of separation is 1; this function is NOT recursive:  To get all items which connect to self, as well as all items which connect to those items, and all items which connect to those items, recursively, see connectionsRecursive."""
         connections = [] 
         hitItems = self.queryRtrees()
         for hitItem in hitItems: 
             if hitItem == self: 
                 continue 
-            if self.collidesWithItem(hitItem, considerClearance=False): # 
+            if self.connectsWithItem(hitItem, considerClearance=False): # 
                 connections.append(hitItem)
-
- 
-    # def collidesWithItem(self, item, considerClearance=True): # reimplement Qt.collidesWithItem to take layers, 'true' shapes, and clearance into account
-    #     """Returns True if self collides with 'item' else False."""
-        # This would bbe reimplemented at the via/pad/trace/zone level
+        return connections 
         
     def shorts(self):
-        """returns a list of items which short-circuit with this item. 
+        """returns a list of items which short-circuit with this item. Not recursive.
         Determines shorted items based on layers & net and collision checks.
         This function is used mainly to determine illegal moves."""
         shorts = []
@@ -50,22 +137,18 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         for hitItem in hitItems: 
             if hitItem == self: 
                 continue 
-            if hitItem.net() == self.net(): 
-                continue # Items on the same net are not shorts, these are joinable 
-            elif hitItem.collidesWithItem(self):
-                if hitItem.net() == None and self.net() != None: 
-                    hitItem.setNet(self.net()) # Items of None net take on nonNone nets
-                elif hitItem.net() != None and self.net() == None: 
-                    self.setNet(hitItem.net())
-                else:
-                    shorts.append(hitItem) # items short circuit w/ each other 
+            
+            if self.shortsWithItem(hitItem):
+                shorts.append(hitItem) 
 
-        return shorts  # shorts is [], item does not short w/ anything 
+        return shorts  # if shorts is [], item does not short w/ anything 
 
     # Some verbiage:      
-    # Collision: Used by Qt. Do two shapes on the scene collide. Accounts not for electrical properties like layer, or net. Default, Qt collision functions test collision on the paths returned by .shape. Paths approximate arcs as bezier curves, and bezier curves as segments. Reimplement to do 'true' collision testing.
+    # Collision: Used by Qt. Do two shapes collide. Accounts not for electrical properties like layer, or net, or clearance. Default, Qt collision functions test collision on the paths returned by .shape. Paths approximate arcs as bezier curves, and bezier curves as segments. Reimplement to do 'true' collision testing.
     # Connect: Used by Saura. Do two shapes on the scene electrically connect, based on collision checking, and layers. Two items that connect could be ok, or they could be a short circuit. 
     # Short: Used by Saura. Do two shapes on the scene electrically connect, when they shouldn't. Based on connections, and net.  (aka net collision)
+    # Clearance Violation: Used by Saura. Does an item invade another item's clearance. Cant think of a better name. 
+    # Obstructing/Blocking/Interfering/trespass/Incursion/Infringe/Impinge/Intrude/ClearanceViolating/Invasion/
 
     def resolveNets(self, nets): # Return True if the given list of nets is resolvable with this item
         # nonNullNets = [net for net in nets if not net.isNull()] 
@@ -325,59 +408,12 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         # print('SET SCENE BUFFERED BOUNDS: ', self._sceneBufferedBounds)
 
 
-    # def connectsTo(self, other): # -> True if self is connected to other. Connected as in electrically connected.
-
-    #     if  isinstance(other, CopperItemContainer): 
-    #         for t in other.sceneTerminals():  # Try cheap check: do terminal exact positions match 
-    #             print("SELF:", self)
-    #             print('SELF.SCENETERMINALS():', self.sceneTerminals())
-    #             if any(t == t2 for t2 in self.sceneTerminals()): 
-    #                 return True 
-    #         for t in other.sceneTerminals(): # Try cheap-ish check: does shape contain termianal
-    #             if self.contains(t): 
-    #                 return True
-    #         if self.collidesWithItem(other): # Try expensive check: do shapes collide at all
-    #             return True 
-    #         else: 
-    #             return False 
-            
-    def connectsTo(self, other): # -> True if self is connected to other. Connected as in electrically connected.
-        # print('CONNECTIVITYITEM.CONNECTSTOITEM')
-        
-        if not isinstance(other, ConnectivityItem): # CI not LayersItem bc don't care if connect to Footprint--padsTracesZoneViasOtherCopperOnly
-            return False 
-
-        layerMatch = False
-        for layer in self.layers(): 
-            for otherLayer in other.layers(): 
-                if layer == otherLayer: 
-                    layerMatch = True 
-
-        if not layerMatch: 
-            return False 
-            
-        for t in self.sceneTerminals():  # Try cheap check: do terminal exact positions match 
-            # print("SELF:", self)
-            # print('SELF.SCENETERMINALS():', self.sceneTerminals())
-            if any(t == otherTerminal for otherTerminal in other.sceneTerminals()): 
-                return True 
-            
-        for otherTerminal in other.sceneTerminals(): # Try cheap-ish check: does shape contain termianal
-            if self.contains(otherTerminal): 
-                return True
-            
-        if self.collidesWithItem(other): # Try expensive check: do shapes collide
-            return True 
-        else: 
-            return False 
-        
-
     def netsBeneath(self): # Return list of all nets beneath this item Note current imp not enough bc no distinction between layers
         netsBeneath = set([self.net()])
         for item in self.scene().items(): 
             if not isinstance(item, ConnectivityItem): 
                 continue 
-            if self.connectsTo(item): 
+            if self.connectsWithItem(item): 
                 netsBeneath.add(item.net())
             print('NETSBENEATH:', netsBeneath)
         return netsBeneath

@@ -19,7 +19,6 @@ class View(QGraphicsView):
         # self.verticalScrollBar().setRange(-100000, 100000)
         self.setSceneRect(-10000, -10000, 20000, 20000)
 
-
         dpi = qApp.screens()[0].physicalDotsPerInch()
 
 
@@ -38,7 +37,21 @@ class View(QGraphicsView):
         self.scale(scaleFactor, scaleFactor) 
 
 
+    def mousePressEvent(self, event): 
+        """Reimplement to set drag mode to ScrollHandDrag or RubberBandDrag, based on whether lmb or rmb is pressed"""
+        # print()
+        # print(event.button())
+        # print(event.buttons())#returns the button state(as an OR'd combination of button enums) when the event was generated. https://doc.qt.io/qt-6/qsinglepointevent.html#buttons
+        # print( event.buttons() & Qt.MouseButton.LeftButton) # remember to use the bitwise AND opertor, &, because we're comparing bitwise values here. 
+        if event.buttons() & Qt.MouseButton.LeftButton: 
+            self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        elif event.buttons() & Qt.MouseButton.RightButton: 
+            self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
+
+        super().mousePressEvent(event)
+        
     def mouseMoveEvent(self,event):
         super().mouseMoveEvent(event)
-        self.viewport().update()    # After drawing my grid dots via reimplementing BoardView.drawBackground, the dots would be erased when the seeker moved over them. Redrawing the background with every moveEvent prevents that
+
+        # print(event.button())  Remember that mouseMoveEvents are not caused by any button so this is always NoButton
         
