@@ -2,13 +2,27 @@ from utils import *
 from Trace import Trace 
 from Net import Net 
 
-class Ffline: 
+class Ffline: # ToDo rename FfTrace. This class has width & connectivity
+    """
+    FfTrace manages trace creation. A fftrace instance constructs One or two traces, angled at a multiple of forty-five degrees. (ffTrace is fortyFiveTrace)
+    
+    Traces on a pcb are most often snapped to 45degree angles. 
+    
+    To route A to B, requires two traces, if AB is not angled at a multiple of 45 degrees.
+    
+    FfTrace manages the math required to do that and more, including obstacle avoidance.
+
+    Unless blocked by obstacles, FfTrace will use mouse movements to infer the initialDirection the user wants the trace to head.
+    
+     """
     # Angles in radians. If angles in degrees, _degrees should be attached to variable name 
-    def __init__(self, here, there, scene, net=None):  # here,there: draw this ffline from here, to there. scene: need a reference to the scene, for scene.tracewidth, and scene.ids, and scene.rtrees( but we don't want to add fflines to the scene, until we know them and their connecteds are valid, so ffline is not a QGraphicsItem)
+    def __init__(self, here, there, traceWidth, clearance, net ,layers, scene, initialDirection=None):  # here,there: draw this ffline from here, to there. scene: need a reference to the scene, for scene.addItem().removeItem
         # print('ADDING FFLINE')
         self.here = here
         self.there = there 
 
+        self._traceWidth = traceWidth
+        self._clearance = clearance
         self._net = net 
         
         self._scene = scene
@@ -19,12 +33,12 @@ class Ffline:
         self._lineA = QLineF() # QLineF is used to do all maths, before it is set as Traces line 
         self._lineB = QLineF()
 
-        layers = [ self.scene().activeLayer() ]
+        layers = layers
         print()
         print('TRACEWIDTH', self.scene().traceWidth())
         print('NET:', self.net())
-        self._traceA = Trace(layers, self.scene().traceWidth(), self.net(), None, self._lineA )
-        self._traceB = Trace(layers, self.scene().traceWidth(), self.net(), None, self._lineB)
+        self._traceA = Trace(layers, self.traceWidth(), self.clearance(), self.net(), None, self._lineA )
+        self._traceB = Trace(layers, self.traceWidth(), self.clearance(), self.net(), None, self._lineB)
         self.traces = [self._traceA , self._traceB]
         self.scene().addItem(self._traceA)
         self.scene().addItem(self._traceB)
@@ -51,6 +65,20 @@ class Ffline:
         # self.lineItemB.setPen(QPen(Qt.darkBlue , .1 , s = Qt.PenStyle.DashDotLine))
         # self.scene().addItem(self.lineItemB)
         
+    def toTracing(self):
+        """Returns a list of non-null traces in this ffline."""
+        tracing = []
+        if not self._traceA.line().isNull(): # null aka line of 0 length
+            tracing.append(self._traceA) 
+        if not self._traceB.line().isNull():
+            tracing.append(self._traceB)
+        return tracing 
+        
+    def traceWidth(self):
+        return self._traceWidth 
+    def clearance(self):
+        return self._clearance 
+    
     def net(self):
         return self._net 
     def setNet(self, net):
@@ -123,6 +151,17 @@ class Ffline:
 
         if (self.startAngle() + (math.pi/4) < self.theta() ) or  (self.startAngle() - (math.pi/4) > self.theta()):  # implement a sort of 'angle locking' thing that lets user draw traces more comfortably; we only want to change the start angle of our trace if its move 45degrees past current startangle 
             self.setStartAngle()
+
+        self.drawTraces()
+        if self.collisions(): 
+            self.altAttempt()
+            if self.collisions(): 
+                return False 
+        
+        return True 
+    
+    def drawTraces(self):
+
         # print('STARTANGLE:', self.startAngle())
         # print('SELF.HERE == LINEA.P1():', self.here == self._lineA.p1())
         self._lineA.setAngle(self.startAngle()*180/math.pi)
@@ -142,54 +181,52 @@ class Ffline:
         self._traceB.setLine(self._lineB)
         # print('TRACEA.BR():', self._traceA.boundingRect())
 
-        return True 
+    def shorts(self):
+        """Returns a list of items which short-circuit with this ffline. 
+        """
+        return list(set(self._traceA.shorts().extend(self._traceB.shorts()))) # Gather shorts of both traceA and B, cast to set to remove any redundancies. 
+    
                 
-    def isColliding(self): # Returns 2-tuple (is_colliding , (test_traceA , test_trace_b) ). If is_colliding, test traces will both be None, else they will be set to their non-colliding traces 
+    # def isShorted(self): Not used anywhere 
 
-        self._lineA.setAngle(self.startAngle() * 180/math.pi ) # better be in degrees
-        # Depending on whether trace a is at an angle, or hor/vert, the distance varies:
-        if self._lineA.angle() % 90 == 0: # If the angle is hor/vert, 
-            self._lineA.setLength( abs(abs(self.dx()) - abs(self.dy())) )
-        else:
-            self._lineA.setLength( math.sqrt(2) * abs(min(abs(self.dx()) , abs(self.dy()))) ) # This is the fortyfivedegree distance component of our ffline. see ffline distance.
+    #     # if self.traceShorts(self._traceA):
+    #     if self._traceA.shorts():
+    #         return True
 
-        if self.traceCollides(self._traceA):
-            return True
-
-        if self.traceCollides(self._traceB): 
-            return True
+    #     # if self.traceShorts(self._traceB): 
+    #     if self._traceB.shorts():
+    #         return True
         
-        return False # If we made it here, test traces did not collide
+    #     return False # If we made it here, test traces did not collide
 
+    # def traceShorts(self, trace):
+    #     return trace.shorts()
             
-    def traceCollides(self, trace):
-        # print('SELF.SCENE().ITEMS:', len(self.scene().items()), self.scene().items())
-        hitItems = trace.queryRtrees()
-        for hitItem in hitItems:
-            # print('HITITEM:', hitItem)
-            if hitItem == self:
-                continue
-            if hitItem.net() == trace.net(): # Traces on the same net are not collisions; these are joinable
-                continue
-            # elif hitItem.collidesWithItem(trace.sceneBufferedBounds()): # Can this be used if trace is not on the scene? Also: cWI needs item but gave bounds. Try cWP:
-            # elif hitItem.collidesWithPath(trace.bufferedSceneShape()):
-            elif hitItem.collidesWithItem(trace): # Think needs to be bufferedShape
-                if hitItem.net() == None and trace.net() != None:
-                    hitItem.setNet(trace.net())
-                elif hitItem.net() != None and trace.net() == None:
-                    trace.setNet(hitItem.net)
-                else: 
-                    return True # Item collides w/ another item
+    # def traceShorts(self, trace): # Moved to Trace.py
+    #     # print('SELF.SCENE().ITEMS:', len(self.scene().items()), self.scene().items())
+    #     hitItems = trace.queryRtrees()
+    #     for hitItem in hitItems:
+    #         # print('HITITEM:', hitItem)
+    #         if hitItem == self:
+    #             continue
+    #         if hitItem.net() == trace.net(): # Traces on the same net are not collisions; these are joinable
+    #             continue
+    #         # elif hitItem.collidesWithItem(trace.sceneBufferedBounds()): # Can this be used if trace is not on the scene? Also: cWI needs item but gave bounds. Try cWP:
+    #         # elif hitItem.collidesWithPath(trace.bufferedSceneShape()):
+    #         elif hitItem.collidesWithItem(trace): # Think needs to be bufferedShape
+    #             if hitItem.net() == None and trace.net() != None:
+    #                 hitItem.setNet(trace.net())
+    #             elif hitItem.net() != None and trace.net() == None:
+    #                 trace.setNet(hitItem.net)
+    #             else: 
+    #                 return True # Item collides w/ another item
             
-        return False # Item does not collide
+    #     return False # Item does not collide
         
     def netCollision(self):
         pass
         
-
-    # MyBoardScene.trace_collides(self, trace):
-
-    def altAttempt(self): # Change the start angle and 
+    def altAttempt(self): # Change the start angle and try again
         pi = math.pi
         
         if self.theta() < self.startAngle() : 
@@ -200,7 +237,7 @@ class Ffline:
             self.setStartAngle( Ffline.snapAngle(self.theta() + pi/4 ))
         # Note that if self.theta == self.startAngle, the fflines only viable startAngle is startAngle_degreess current value, & startAngle will NOT change, will get tested again, and again be found to collide-- no compute hit bc so rarely happens 
         
-    def finalize(self): # creates & adds to scene  self.trace_(a,b), based off line_item_(a,b)'s line, them removes line_item_n Should happen once, in Utils.BoardSceneMode.AddTraceModeDoubleClickEvent,  when our traces are finalized;not colliding; ready to be id'd and go into rtree.
+    def finalize(self): # remove null traces if present
         
         if self._traceA.line().isNull(): # null aka line of 0 length
             print('TRACEA IS NULL, REMOVING')
@@ -213,48 +250,6 @@ class Ffline:
     def scene(self): # B/c this class takes a reference to a scene, 
         return self._scene
 
-                
-    # @staticmethod
-    # def getOctant(theta): # return 1-8 representing the octant we are in ( like a quadrant but there's eight sections )
-    #     pi = math.pi
-    #     theta = Ffline.normalizeAngle(theta)
-    #     if 0*pi/4 <= theta <= 1*pi/4:
-    #         return 1 # as in octant 1
-    #     if 1*pi/4 <  theta <= 2*pi/4:
-    #         return 2 # as in octant 2 
-    #     if 2*pi/4 <  theta <= 3*pi/4:
-    #         return 3
-    #     if 3*pi/4 <  theta <= 4*pi/4:
-    #         return 4
-    #     if 4*pi/4 <  theta <= 5*pi/4:
-    #         return 5
-    #     if 5*pi/4 <  theta <= 6*pi/4:
-    #         return 6
-    #     if 6*pi/4 <  theta <= 7*pi/4:
-    #         return 7
-    #     if 7*pi/4 <  theta <= 8*pi/4:
-    #         return 8
-
-    # @staticmethod
-    # def getStartAngle(theta): 
-    #     pi = math.pi
-    #     theta = Ffline.normalizeAngle(theta) # atan2 returns -pi<theta<=pi , so, you'll want to normalize the angle first 
-    #     if 0 <= theta <= pi/8 or 15*pi/8 < theta <= 2*pi: #  To determine which direction the user is trying to draw the line at initially, look in octants rotated 22.5 degrees ( pi/ 16) ( draw a picture to better understand)
-    #         return 0 # as in 0 degrees 
-    #     elif pi/8 < theta <= 3*pi/8: # 
-    #         return 2*pi/8 # as in 45 degrees 
-    #     elif 3*pi/8 < theta <= 5*pi/8:
-    #         return 4*pi/8
-    #     elif 5*pi/8 < theta <= 7*pi/8:
-    #         return 6*pi/8
-    #     elif 7*pi/8 < theta <= 9*pi/8:
-    #         return 8*pi/8
-    #     elif 9*pi/8 < theta <= 11*pi/8:
-    #         return 10*pi/8
-    #     elif 11*pi/8 < theta <= 13*pi/8:
-    #         return 12*pi/8
-    #     elif 13*pi/8 < theta <= 15*pi/8:
-    #         return 14*pi/8
         
     def snapAngle(self , angle, snapTo=math.pi/4): # angle in radians. return angle snapped to nearest multiple of snapTo, default pi/4
         
