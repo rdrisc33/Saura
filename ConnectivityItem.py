@@ -21,52 +21,64 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         self._id                    = None 
         # self._net                   = Net() 
         self._net                   = None 
-
-    def clearanceViolations(self):
-        """Returns a list of all items who have a clearance violation with self. Note that items of the same net are not included, as they are joinable 
+        
+    def connections(self):
+        """Returns a 2-tuple(legal:list , illegal:list). legal is a list of legally connected items. Illegal is a list of illegally connected items, aka short circuits or shorts.
+        Note return includes only immediate connections; this function is NOT recursive:  To get all items which connect to self, as well as all items which connect to those items, and all items which connect to those items, recursively, see connectionsRecursive.
         """
-        violations = [] 
+        # connections = [] 
+        legal = []
+        illegal = [] 
         hitItems = self.queryRtrees()
         for hitItem in hitItems: 
             if hitItem == self: 
                 continue 
-            if self.connectsWithItem(hitItem, considerClearance=True): # 
-                violations.append(hitItem)
-        return violations 
+            # if self.connectsWithItem(hitItem, considerClearance=False): # 
+            collides, isLegal = self.connectsWithItem(hitItem)
+            if collides: 
+                if isLegal: 
+                    legal.append(hitItem)
+                else:
+                    illegal.append(hitItem)
+
+        return legal , illegal 
     
-
-
-
-    def clearanceViolationWithItem(self, item):
-        """Returns True if item and self have a clearance violation.
-        """
-        if not isinstance(item, ConnectivityItem): # CI not LayersItem bc don't care if connect to Footprint--padsTracesZoneViasOtherCopperOnly
-            return False 
-        
-# Ensure layers match
-        layerMatch = False
-        for layer in self.layers(): 
-            for otherLayer in item.layers(): 
-                if layer == otherLayer: 
-                    layerMatch = True 
-
-        if not layerMatch: 
-            return False 
             
-# Check if the shapes collide.
-        if self.collidesWithItem(item, considerClearance=True): 
-            return True 
-        else: 
-            return False 
+            
+        #         connections.append(hitItem)
+        # return connections 
+
+    # def shorts(self):
+    #     """returns a list of items which short-circuit with this item. Not recursive.
+    #     Determines shorted items based on layers & net and collision checks.
+    #     This function is used mainly to determine illegal moves."""
+    #     shorts = []
+    #     hitItems = self.queryRtrees()
+    #     for hitItem in hitItems: 
+    #         if hitItem == self: 
+    #             continue 
+            
+    #         if self.shortsWithItem(hitItem):
+    #             shorts.append(hitItem) 
+
+    #     return shorts  # if shorts is [], item does not short w/ anything 
 
     def connectsWithItem(self, item):
-        """ -> True if self is electrically connected to other. 
-        Uses layer info and collision checks to determine connections.
-        """
+        """returns a 2-tuple(connects:bool , isLegal:bool). connects is a bool indicating whether or not self and item are electrically connected, and isLegal is a bool indicating whether the connection is legal or illegal. 
+        Electrical connections are determined by comparing layers and doing collision tests. If two items have a layer in common, and they collide, then they are connected. 
+        Legality of connections is determined by comoparing the nets of the items. If nets are the same, the connection is legal. If nets are different, the connection is illegal, aka a short circuit or short.
+        Note degenerate cases, such as if item is not a ConnectivityItem, will return (False,False)
+        """       
+         # """ -> True if self is electrically connected to other. 
+        # Uses layer info and collision checks to determine connections.
+        # """
         # print('CONNECTIVITYITEM.CONNECTSTOITEM')
+        connects = False 
+        isLegal = False 
+        
+        if not isinstance(item, ConnectivityItem): # I THINK its fine to just return False False for degenerate cases 
+            return connects, isLegal
 
-        if not isinstance(item, ConnectivityItem): # CI not LayersItem bc don't care if connect to Footprint--padsTracesZoneViasOtherCopperOnly
-            return False 
 # Ensure layers match
         layerMatch = False
         for layer in self.layers(): 
@@ -74,74 +86,148 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
                 if layer == otherLayer: 
                     layerMatch = True 
 
-        if not layerMatch: 
-            return False 
+        if not layerMatch:
+            return connects, isLegal
+        
+# Check legality of connection ( has to be done after attempted assimilation)
+        # if item.net() == self.net(): 
+        #     isLegal = True 
         
 # Check if any terminals are equal 
         for t in self.sceneTerminals():  # Try cheap check: do terminal exact positions match 
             # print("SELF:", self)
             # print('SELF.SCENETERMINALS():', self.sceneTerminals())
             if any(t == otherTerminal for otherTerminal in item.sceneTerminals()): 
-                return True
+                connects = True
+                self.assimilateNoneNets(item)
+                if item.net() == self.net(): 
+                    isLegal = True 
+            return connects , isLegal 
+                
              
 # Check if self contains any itemTerminal
         for otherTerminal in item.sceneTerminals(): # Try cheap-ish check: does shape contain termianal
             if self.contains(otherTerminal): 
-                return True
+                connects = True
+                self.assimilateNoneNets(item)
+                if item.net() == self.net(): 
+                    isLegal = True 
+                return connects, isLegal 
             
 # Check if item contains any selfTerminal
         for terminal in self.sceneTerminals():
             if item.contains(terminal):
-                return True 
+                connects = True
+                self.assimilateNoneNets(item)
+                if item.net() == self.net(): 
+                    isLegal = True 
+                return connects, isLegal
             
 # Check if the shapes collide. Goes last b/c expensive
         if self.collidesWithItem(item, considerClearance=False): 
-            return True 
-        else: 
-            return False 
-
-    def shortsWithItem(self, item):
-        """Returns True if self short circuits, or shorts, with item.
-        If two items are connected, yet their nets are different, that is a short.
+            connects = True 
+            self.assimilateNoneNets(item) # If they connect, have None nets take on the nonNone connected net, if applicable
+            if item.net() == self.net(): 
+                isLegal=True
+            return connects, isLegal 
+        
+    def assimilateNoneNets(self, item): We don't want to assimilate until user releases mouse button. Instead, just check if items are joinable
+        if item.net() == None and self.net() != None: # Unsure if None-net checking should be done here, I think it ought to be handled before getting to this point. Keep just in case 
+            item.setNet(self.net())
+        elif item.net() != None and self.net() == None: 
+            self.setNet(item.net())
+        
+    # def shortsWithItem(self, item):
+    #     """Returns True if self short circuits, or shorts, with item.
+    #     If two items are connected, yet their nets are different, that is a short.
+    #     """
+    #     if item.net() == self.net(): 
+    #         return False # Items on the same net are not shorts, these are joinable 
+        
+    #     if  self.connectsWithItem(item):
+    #         if item.net() == None and self.net() != None: # Unsure if None-net checking should be done here, I think it ought to be handled before getting to this point. Keep just in case 
+    #             item.setNet(self.net())
+    #             return False 
+    #         elif item.net() != None and self.net() == None: 
+    #             self.setNet(item.net())
+    #             return False 
+    #         else: 
+    #             return True # items short circuit w/ each other; the items connect yet nets are different.
+            
+    def clearanceIntrusions(self): 
+        """Returns 2-tuple (legal:list, illegal:list). legal is a list of legal clearance collisions, and illegal is a list of illegal clearance collisions 
         """
-        if item.net() == self.net(): 
-            return False # Items on the same net are not shorts, these are joinable 
-        
-        if  self.connectsWithItem(item):
-            if item.net() == None and self.net() != None: # Unsure if None-net checking should be done here, I think it ought to be handled before getting to this point. Keep just in case 
-                item.setNet(self.net())
-                return False 
-            elif item.net() != None and self.net() == None: 
-                self.setNet(item.net())
-                return False 
-            else: 
-                return True # items short circuit w/ each other; the items connect yet nets are different.
-            
-    def connecteds(self):
-        """Returns a list of items which are electrically connected with this item. Note that this will include shorts if any are present. Note return includes only immediate connections;  degree of separation is 1; this function is NOT recursive:  To get all items which connect to self, as well as all items which connect to those items, and all items which connect to those items, recursively, see connectionsRecursive."""
-        connections = [] 
+        legal = [] 
+        illegal = [] 
         hitItems = self.queryRtrees()
         for hitItem in hitItems: 
             if hitItem == self: 
                 continue 
-            if self.connectsWithItem(hitItem, considerClearance=False): # 
-                connections.append(hitItem)
-        return connections 
-        
-    def shorts(self):
-        """returns a list of items which short-circuit with this item. Not recursive.
-        Determines shorted items based on layers & net and collision checks.
-        This function is used mainly to determine illegal moves."""
-        shorts = []
-        hitItems = self.queryRtrees()
-        for hitItem in hitItems: 
-            if hitItem == self: 
-                continue 
-            
-            if self.shortsWithItem(hitItem):
-                shorts.append(hitItem) 
+            intrudes , isLegal = self.clearanceIntrusionWithItem(hitItem)
+            if intrudes: 
+                if legal: 
+                    legal.append(hitItem)
+                else: 
+                    illegal.append(hitItem)
 
-        return shorts  # if shorts is [], item does not short w/ anything 
+    # def clearanceViolations(self):
+    #     """Returns a list of all items who have a clearance violation with self. Note that items of the same net are not included, as they are joinable 
+    #     """
+    #     violations = [] 
+    #     hitItems = self.queryRtrees()
+    #     for hitItem in hitItems: 
+    #         if hitItem == self: 
+    #             continue 
+    #         if self.connectsWithItem(hitItem, considerClearance=True): # 
+    #             violations.append(hitItem)
+    #     return violations 
+
+    def clearanceIntrusionWithItem(self, item):
+        """Returns a 2-tuple(intrudes:bool, isLegal:bool) where collision indicates whether self and item have a clearance collision, and legal indicates whether the clearance collision is allowed """
+        # Hmm in the case where there is no intrusion, intrudes is False, and isLegal ceases to mean anything, so will just return false. 
+        intrudes = False 
+        isLegal = False 
+        
+        if not isinstance(item, ConnectivityItem): # CI not LayersItem bc don't care if connect to Footprint--padsTracesZoneViasOtherCopperOnly
+            return intrudes, isLegal 
+
+# Ensure layers match
+        layerMatch = False
+        for layer in self.layers(): 
+            for otherLayer in item.layers(): 
+                if layer == otherLayer: 
+                    layerMatch = True 
+
+        if not layerMatch: 
+            return intrudes, isLegal
+
+# Check if the shapes collide.
+        if self.collidesWithItem(item, considerClearance=True): 
+            intrudes = True
+            if self.isJoinableWith(item):
+                isLegal == True 
+
+        return intrudes, isLegal
+    
+    def isJoinableWith(self, item):
+        """Returns True if self is legally electrically joinable with item. Simply compares nets."""
+        if item.net() == None or self.net() == None: # Unsure if None-net checking should be done here, I think it ought to be handled before getting to this point. Keep just in case 
+            return True 
+        if item.net() == self.net(): 
+            return True 
+        return False 
+    
+#     def clearanceViolationWithItem(self, item):
+#         """Returns True if item and self have a clearance violation.
+#         """
+#         if not isinstance(item, ConnectivityItem): # CI not LayersItem bc don't care if connect to Footprint--padsTracesZoneViasOtherCopperOnly
+#             return False 
+            
+# # Check if the shapes collide.
+#         if self.collidesWithItem(item, considerClearance=True): 
+#             return True 
+#         else: 
+#             return False 
 
     # Some verbiage:      
     # Collision: Used by Qt. Do two shapes collide. Accounts not for electrical properties like layer, or net, or clearance. Default, Qt collision functions test collision on the paths returned by .shape. Paths approximate arcs as bezier curves, and bezier curves as segments. Reimplement to do 'true' collision testing.
