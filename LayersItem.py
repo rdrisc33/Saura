@@ -19,8 +19,8 @@ class LayersItem(): # Includes TraceViaZonePadConnectivity(RectEllipseEtc)ItemsN
         self._nonNoneNets           = None 
         self._sceneTerminal         = None      # 3-Tuple (scenePosX,scenePosY,layer) 
         self._sceneTerminals        = None      # self.terminals are point(s) on a pad, via, which are connectable. Ex TraceItem self.terminals are p1,p1. Via self.terminals are center aka origin, pad self.terminals are pad origin(NOT necessarily pad centroid, think solder bridge pads), and Footprint self.terminals are pads/vias contained in the footprint
-        self._buffer                = None      # QGraphicsPolygonItem representing item's shape, buffered by (mostLikely) scene.tracewidth
-        self._sceneBuffer           = None      # A QPolygonF(?) representing item's shape, buffered by .bufferDistance(), in scene coordinates 
+        self._stroker                = None      # QGraphicsPolygonItem representing item's shape, buffered by (mostLikely) scene.tracewidth
+        self._sceneStroker           = None      # A QPolygonF(?) representing item's shape, buffered by .bufferDistance(), in scene coordinates 
         self._bounds                = None      # A 4-tuple(left top right bottom). unbuffered. used by ... ?
         self._sceneBounds           = None      # A 4-tuple(left top right bottom), buffered by .bufferDistance(). Used in the rtree
         # self._bufferedBounds        = None    This never used. Only sceneBufferedBounds is used, in rtree  # A 4-tuple(left top right bottom) buffered by .bufferDistance(). local coordinates 

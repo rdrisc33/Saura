@@ -8,8 +8,8 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
     def __init__(self, layers, traceWidth, clearance, net=None, parent=None, *args, **kwargs ): 
         self._itemType = Utils.ItemType.Trace
         self._traceWidth = traceWidth
-        self._clearance = clearance
-        super().__init__( layers, parent=parent, *args, **kwargs)
+        # self._clearance = clearance
+        super().__init__( clearance, layers, parent=parent, *args, **kwargs)
         self._net = net
 
         self.setAcceptHoverEvents(True)
@@ -55,22 +55,23 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
     
         self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable) 
 
+    # def nearestPoint
 
     def collidesWithItem(self, item, considerClearance=True):
         """Returns True if this trace collides with item, else returns False."""
-        
+        print()
+        print('ITEM TYPE IS:', type(item))
         # if isinstance(item, Trace):CIRCULAR IMPORTS. Use enum 
         if item.itemType() == Utils.ItemType.Via:
-            return itemCollisions.viaTraceCollision(self, item, considerClearance)
+            return itemCollisions.viaTraceCollision(item, self, considerClearance)
         elif item.itemType() == Utils.ItemType.Trace: 
-            return itemCollisions.viaTraceCollision(self, item, considerClearance)
+            return itemCollisions.viaTraceCollision(item, self, considerClearance)
         elif item.itemType() == Utils.ItemType.Pad:
             return itemCollisions.tracePadCollision(self, item, considerClearance)
         elif item.itemType() == Utils.ItemType.Zone:
             return itemCollisions.traceZoneCollision(self, item, considerClearance)
         else: 
-            print('ERR: ITEM NOT ASSOCIATED WITH ITEMTYPE')
-        
+            print('ERR: ITEM NOT ASSOCIATED WITH ITEMTYPE')        
     
     def octagonalBuffer(self, bufferDistance):
         pass
@@ -100,6 +101,11 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
     # def fromPoints(cls, layers, traceWidth, p1, p2): 
     #     return cls( x1=p1.x() , y1=p1.y() , x2=p2.x() , y2=p2.y() , layers=layers, traceWidth=traceWidth, )
 
+    def p1(self):
+        return self.line().p1()
+    def p2(self):
+        return self.line().p2() 
+    
     def net(self): 
         return self._net
     def setNet(self, net): 
@@ -109,7 +115,7 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
         # self.prepareGeometryChange() super does this
         super().setLine(line) 
         self.setSceneBounds()
-        self.setSceneTerminals() 
+        # self.setSceneTerminals() 
         self.updateRtree()
 
                 
@@ -128,13 +134,15 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
         hitItems = self.queryRtrees()
         for hitItem in hitItems: 
             pass
-            
-    def sceneTerminals(self):#  
-        return self._sceneTerminals
+
+    def sceneTerminals(self):
+        return [ self.mapToScene(self.line().p1()), self.mapToScene(self.line().p1()) ]
+    # def sceneTerminals(self):#  
+    #     return self._sceneTerminals
     
-    def setSceneTerminals(self): # Return scene position of p1 and p2
-        self._sceneTerminals= [ self.mapToScene(self.line().p1()) , self.mapToScene(self.line().p2()) ]
-        # print('SELF.TERMINALS():', self.terminals())
+    # def setSceneTerminals(self): # Return scene position of p1 and p2
+    #     self._sceneTerminals= [ self.mapToScene(self.line().p1()) , self.mapToScene(self.line().p2()) ]
+    #     # print('SELF.TERMINALS():', self.terminals())
         
     def traceWidth(self):
         return self._traceWidth

@@ -11,7 +11,7 @@ class Via(ConnectivityItem, QGraphicsItem):
     def __init__(self, outerDiameter, innerDiameter, clearance=Utils.viaClearance, layers=Utils.copperLayers, net=None,parent=None):# layers : A via may exist on all or some layers, default all # clearance: default 1mm
         self._itemType = Utils.ItemType.Via
         
-        super().__init__(layers = layers)
+        super().__init__( clearance= clearance, layers = layers)
         self.setAcceptHoverEvents(True)
 
         self._pen = Qt.NoPen
@@ -56,18 +56,23 @@ class Via(ConnectivityItem, QGraphicsItem):
         painter.setBrush(QColor(255,215,0)) # Gold
         painter.drawEllipse(QPointF(0,0), self.innerRadius(), self.innerRadius())
 
-    # def connectsWithItem(self, item): # Implemented in ConnectivityItem 
 
+    def contains(self, pos, clearance=0): # Reimplement QGraphicsItem.contains to provide true shape, not piecewise approximation 
+        if itemCollisions.viaContains(self, pos, clearance): 
+            return True 
+        return False 
+    
     def collidesWithItem(self, item, clearance=0): # considerClearance=True):
-        """Returns True if this via collides with item, else returns False."""
+        """Returns True if this via collides with item, else returns False.
+        Clearance defaults to 0, essentially ignoring item clearances. If you wish to perform a collision test taking clearance into account, set clearance equal to the clearance you wish to consider. This is usually the max of the two item clearances in question."""
         
-        if isinstance(item, Via):
-            return itemCollisions.viaViaCollisions(self, item, clearance)
 
         # if isinstance(item, Trace):CIRCULAR IMPORTS. Use enum 
         if item.itemType() == Utils.ItemType.Via:
+            print('viaVia Collision')
             return itemCollisions.viaViaCollision(self, item, clearance)
         elif item.itemType() == Utils.ItemType.Trace: 
+            print('viaTrace Collision')
             return itemCollisions.viaTraceCollision(self, item, clearance)
         elif item.itemType() == Utils.ItemType.Pad:
             return itemCollisions.viaPadCollision(self, item, clearance)
@@ -84,7 +89,7 @@ class Via(ConnectivityItem, QGraphicsItem):
         """
         
         if pos: 
-            center = self.scenePos() 
+            center = self.center()
             vecX = pos.x() - center.x() 
             vecY = pos.y() - center.y() 
             
@@ -112,7 +117,7 @@ class Via(ConnectivityItem, QGraphicsItem):
         bufferDistance = clearance + traceWidth/2
         r = self.outerRadius() + bufferDistance
 
-        octagon = RegularOctagon.withInradius(r)
+        octagon = Shapes.RegularOctagon.withInradius(r)
         octagonItem = QGraphicsPolygonItem(octagon.points, self)
         octagonItem.setPen(QPen(Qt.red, 0))
         
@@ -156,6 +161,9 @@ class Via(ConnectivityItem, QGraphicsItem):
         self._color = color
         self.update() # Schedules a redraw of the area covered by rect in this item. You can call this function whenever your item needs to be redrawn, such as if it changes appearance or size.
 
+    def center(self):
+        return self.scenePos()
+    
     def outerDiameter(self):
         return self._outerDiameter 
     def innerDiameter(self):
@@ -178,13 +186,22 @@ class Via(ConnectivityItem, QGraphicsItem):
         # Note pad net is determined by the schematic connections. Via,Trace, net is determined by pads
         self._net = net
         self._netItem.setText(str(self._net)) # str(None) -> None 
-    def sceneTerminal(self): 
+
+    def center(self):
+        """Return the center of the via, which is its scene position"""
         return self.scenePos()
-    def setSceneTerminal(self):
-        self._sceneTerminal = self.scenePos()
         
+    def sceneTerminal(self):
+        return self.center()
+    # def sceneTerminal(self): 
+    #     return self.scenePos()
+    # def setSceneTerminal(self):
+    #     self._sceneTerminal = self.scenePos()
+
     def sceneTerminals(self):
-        return self._sceneTerminals
-    def setSceneTerminals(self):
-        self.setSceneTerminal()
-        self._sceneTerminals = [self.sceneTerminal()]
+        return [ self.sceneTerminal() ]
+    # def sceneTerminals(self):
+    #     return self._sceneTerminals
+    # def setSceneTerminals(self):
+    #     self.setSceneTerminal()
+    #     self._sceneTerminals = [self.sceneTerminal()]

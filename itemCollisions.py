@@ -5,36 +5,42 @@ import shapeCollisions
 from PySide6.QtCore import QPointF
 import numpy as np 
 
-def viaViaCollision(via1, via2, considerClearance):
+def viaContains(via, point, clearance):
+    circle = Circle(via.center() , via.outerRadius() + clearance) 
+    return shapeCollisions.pointInCircle(circle, point)
+    
+def viaViaCollision(via1, via2, clearance): #considerClearance):
 
-    clearance = 0
-    if considerClearance:
-        clearance = max(via1.clearance(), via2.clearance())
+    # clearance = 0
+    # if considerClearance:
+    #     clearance = max(via1.clearance(), via2.clearance())
             
     circle1 = Circle( via1.center() , via1.outerRadius() + clearance)  # Bake clearance into circle1. clearance need only be applied once, to one of the two shapes
-    circle2 = Circle( via2.center() , via2.outerDiameter()) 
+    circle2 = Circle( via2.center() , via2.outerRadius()) 
 
-    return shapeCollisions.CircleCircleCollision(circle1 , circle2)
+    collision = shapeCollisions.circleCircleCollision(circle1 , circle2)
+    print()
+    print('VIAVIACOLLISION:', collision)
+    
+    return collision
 
-def viaTraceCollision(via, trace, considerClearance):
-     
-    clearance = 0
-    if considerClearance:
-        clearance = max(via.clearance(), trace.clearance())
+def viaTraceCollision(via, trace, clearance):# considerClearance):
+
         
     circle = Circle(via.center(), via.outerRadius() + clearance)
     capsule = Capsule(trace.p1() , trace.p2() , trace.traceWidth() / 2)
+    print('CAPSULE:', capsule.A, capsule.B, capsule.radius)
 
     return shapeCollisions.circleCapsuleCollision(circle, capsule)
 
-def traceTraceCollision(trace1, trace2, considerClearance):
+def traceTraceCollision(trace1, trace2, clearance):# considerClearance):
     """Returns True if traces collide, else False. 
     Accounts for trace clearance.
     Only works with traces with round caps
     """
-    clearance = 0
-    if considerClearance:
-        clearance = max(trace1.clearance(), trace2.clearance())
+    # clearance = 0
+    # if considerClearance:
+    #     clearance = max(trace1.clearance(), trace2.clearance())
         
     r1 = trace1.traceWidth() / 2 + clearance
     r2 = trace2.traceWidth() / 2

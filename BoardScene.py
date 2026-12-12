@@ -46,6 +46,7 @@ class BoardScene( DrawScene, QGraphicsScene):
     def __init__(self, parent = None, *args, **kwargs):
         super().__init__(parent, *args, **kwargs) 
 
+        self.setActiveClearance(4) # 4pixels dummy value for now. active clearance is None when nothing is selected. If something actively being drawn, active clearance takes on that item's clearance. Printed on status bar.
         self._collidingCourtyards = set()
 # self.courtyardItems = {'Front':[] , 'Back':[]}
         
@@ -54,7 +55,7 @@ class BoardScene( DrawScene, QGraphicsScene):
         self._showingLayers = self._layers
         self.topmost_layer = 'F.Cu' # The layer which is drawn on top of all other layers. Selected via layerVisibilityControlWidget. Most of the time, will be same value as activeLayer. Default F.Cu
         self._activeLayer = 'F.Cu' # The currently selected layer; the layer the user is currently working on. F_Cu, Inr.3, B_Silk, etc # The layer to which Traces will be added. Selected via layerVisibilityControlWidget. Most of the time, will be same value as topmost_layer. Default F.Cu
-        self._activeNet = None  # The currently selected net. gnd, Vcc, 3v3, signal_gnd, etc
+        self._activeNet = None  # The net user is currently working on, that is: The net of the currently manipulating item. If no currently manipulating item, the net of the currently selected item, if no selected item, the net of the currently moused over item. Displays on the status bar. gnd, Vcc, 3v3, signal_gnd, etc
         self.showing_layers = set(Utils.layers) # A set containing currently showing layers. Default show all layers 
         self.hidden_layers = []
         
@@ -264,10 +265,10 @@ class BoardScene( DrawScene, QGraphicsScene):
             item.setId(self.count)        # Count may differ between brd and sch
             self.count  += 1 
             self.ids[item.id()] = item
-            item.setSceneTerminals() # Note that because Traces have TWO terminals, we will use .setSceneTerminals, plural, which will .setTerminal singular for applicable copperItemContainers
+            # item.setSceneTerminals() # Note that because Traces have TWO terminals, we will use .setSceneTerminals, plural, which will .setTerminal singular for applicable ConnectivityItems
             item.setSceneBounds()
-            
-            item.setBufferDistance(self.traceWidth()) # Calls setBuffer & setSceneBuffer & setBufferedBounds & setSceneBufferedBounds
+            item.setClearanceBounds()
+            # item.setBufferDistance(self.traceWidth()) # Calls setBuffer & setSceneBuffer & setBufferedBounds & setSceneBufferedBounds
             item.insertIntoRtree()
             
     def removeItem(self, item): # QGraphicsScene.removeItem reimplementation : Remove item from rtree self.idx as well
@@ -545,7 +546,7 @@ class BoardScene( DrawScene, QGraphicsScene):
             return self.addTraceModeMousePressEvent(event)
         
         elif self.mode() == Utils.BoardSceneMode.AddViaMode: # In Scene.addViaModemousePressEvent, have the via take on nets below if appropriate 
-            if ( self.via.net() == Net() ) and (self.via.resolvedNet != 'unresolved'): # None nets take on other nets upon mouseRelease
+            if ( self.via.net() == None ) and (self.via.resolvedNet != 'unresolved'): # None nets take on other nets upon mouseRelease
                 self.via.setNet(self.via.resolvedNet)
             self.setMode(Utils.BoardSceneMode.NormalMode)
             return 
@@ -614,9 +615,9 @@ class BoardScene( DrawScene, QGraphicsScene):
             self.seeker.setPen(QPen(Qt.red , 0))
         elif mode == Utils.BoardSceneMode.AddViaMode: 
             print('ENTERED ADD VIA MODE')
-            self.via = Via(40,20 , 4, Utils.copperLayers)
+            self.via = Via(40,20 , 4, Utils.copperLayers, '3V3')
             self.addItem(self.via) 
-            self.via.setPos(0,0)
+            self.via.setPos(0,0) # TODO maybe set to center of viewport? 
             # self.views()[0].setMouseTracking(True) # mouseMoveEvent fires while no mouse button pressed down 
         print()
         print(f"SET BOARDSCENE MODE TO {mode}")

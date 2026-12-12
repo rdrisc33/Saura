@@ -65,6 +65,35 @@ class Ffline: # ToDo rename FfTrace. This class has width & connectivity
         # self.lineItemB.setPen(QPen(Qt.darkBlue , .1 , s = Qt.PenStyle.DashDotLine))
         # self.scene().addItem(self.lineItemB)
         
+    def connections(self): 
+        connections = []
+        for trace in self.toTracing():
+            connections.extend(trace.connections())
+        return connections 
+
+    def clearanceIntrusions(self):
+        illegals = [] 
+        legals = []
+        tracing = self.toTracing()
+        for trace in tracing:
+            legal, illegal = trace.clearanceIntrusions()
+            legals.extend(legal)
+            illegals.extend(illegal)
+        return legals, illegals
+
+    def illegalClearanceIntrusions(self):
+        illegals = []
+        tracing = self.toTracing() 
+        for trace in tracing:
+            illegal = trace.illegalClearanceIntrusions()
+            illegals.extend(illegal)
+        return illegals
+
+    def connectionsRecursive(self):
+        pass
+    # def clearanceIntrusionsRecursive(self): # In what situations would we be needing this? 
+        # pass
+
     def toTracing(self):
         """Returns a list of non-null traces in this ffline."""
         tracing = []
@@ -126,7 +155,7 @@ class Ffline: # ToDo rename FfTrace. This class has width & connectivity
     #     self.setOctant(self.getOctant(self.theta())) 
 
 
-    def setPoints(self, here , there): # Draw ffline from here to there, if no collisions. 
+    def setPoints(self, here , there): # Draw ffline from here to there, if no clearanceIntrusions. 
         # print('SETTING FFLINE POINTS:')
 
         if isinstance(here, tuple):
@@ -153,11 +182,13 @@ class Ffline: # ToDo rename FfTrace. This class has width & connectivity
             self.setStartAngle()
 
         self.drawTraces()
-        if self.collisions(): 
+        # legal, illegal = self.clearanceIntrusions()# Try snap to legal intrusions, go around illegal intrusions
+        if self.illegalClearanceIntrusions(): 
             self.altAttempt()
-            if self.collisions(): 
+            # legal, illegal = self.clearanceIntrusions()# Try snap to legal intrusions, go around illegal intrusions
+            if self.illegalClearanceIntrusions(): 
                 return False 
-        
+
         return True 
     
     def drawTraces(self):
@@ -185,43 +216,7 @@ class Ffline: # ToDo rename FfTrace. This class has width & connectivity
         """Returns a list of items which short-circuit with this ffline. 
         """
         return list(set(self._traceA.shorts().extend(self._traceB.shorts()))) # Gather shorts of both traceA and B, cast to set to remove any redundancies. 
-    
-                
-    # def isShorted(self): Not used anywhere 
 
-    #     # if self.traceShorts(self._traceA):
-    #     if self._traceA.shorts():
-    #         return True
-
-    #     # if self.traceShorts(self._traceB): 
-    #     if self._traceB.shorts():
-    #         return True
-        
-    #     return False # If we made it here, test traces did not collide
-
-    # def traceShorts(self, trace):
-    #     return trace.shorts()
-            
-    # def traceShorts(self, trace): # Moved to Trace.py
-    #     # print('SELF.SCENE().ITEMS:', len(self.scene().items()), self.scene().items())
-    #     hitItems = trace.queryRtrees()
-    #     for hitItem in hitItems:
-    #         # print('HITITEM:', hitItem)
-    #         if hitItem == self:
-    #             continue
-    #         if hitItem.net() == trace.net(): # Traces on the same net are not collisions; these are joinable
-    #             continue
-    #         # elif hitItem.collidesWithItem(trace.sceneBufferedBounds()): # Can this be used if trace is not on the scene? Also: cWI needs item but gave bounds. Try cWP:
-    #         # elif hitItem.collidesWithPath(trace.bufferedSceneShape()):
-    #         elif hitItem.collidesWithItem(trace): # Think needs to be bufferedShape
-    #             if hitItem.net() == None and trace.net() != None:
-    #                 hitItem.setNet(trace.net())
-    #             elif hitItem.net() != None and trace.net() == None:
-    #                 trace.setNet(hitItem.net)
-    #             else: 
-    #                 return True # Item collides w/ another item
-            
-    #     return False # Item does not collide
         
     def netCollision(self):
         pass

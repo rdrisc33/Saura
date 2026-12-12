@@ -2,8 +2,14 @@ from utils import *
 
 class Circle():
     def __init__(self, center, radius):
+        print('CENTER:', type(center), center)
+        print('RADIUS:', radius)
         self.center = center
         self.radius = radius 
+        self.x      = center.x()
+        self.y      = center.y()
+        self.xyRadius   =   self.x , self.y , self.radius
+    
 
 # class Rect():
 #     def __init__

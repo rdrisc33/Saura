@@ -52,6 +52,7 @@ import math
 import os
 import re # 'Regular Expressions' 
 import networkx as nx
+import numpy as np
 
 # from LayersItem import * 
 
@@ -235,23 +236,42 @@ class Utils:
         return QPointF(x1 + t * (x2 - x1), y1 + t * (y2 - y1))
 
     @staticmethod
+    def nearestPointOnLineToPoint(A,B,P): 
+        """Returns the point on AB nearest to point P. In QPointF."""
+        # Why does type hinting suggest this returns a float? It returns a QPointF, I checked. Perhaps b/c nearest = a sum and a product? 
+        print()
+        print('NEAREST POINT ON LINE TO POINT:')
+        ab = B - A 
+        print('ab:', ab)
+        # print('AB:', ab)
+        lengthSquared = QPointF.dotProduct(ab, ab) # The dot product of a vector with itself is its length, squared
+        print('LENGTHSQUARED:', lengthSquared)
+        ap = P - A
+        print('AP:', ap)
+        # print('AP:', ap)
+        if lengthSquared == 0.0: # if seg is of length 0, just return either A or B b/c they are equal. Tho technically 
+            print('PROBLEM: SEG AB IS OF 0 LENGTH BUT SHOULD HAVE NONZERO LENGTH')
+            return A 
+        t = QPointF.dotProduct(ap, ab) /lengthSquared # t is the projection of AP onto AB, as a proportion of the length of AB NOTE that we can keep lenSquared, no need for sqrt, because dP(ap,ab) / length is the distance from A to nearest, and divide again to get t, the proportion along length of AB
+        print('T:', t)
+        t = np.clip(t, 0, 1) # np.clip is a clamp ; bound a value between min and max. clip t between 0 and 1, to keep the proportion between the segment endpoints
+        print('T:', t)
+        nearest = A + ab*t  # closest point to p is A + vectorab*t. This is sometimes returning a float. Which suggests that somehow both A and ab are casting from QPointF to float... Huh?
+        print('NEAREST:', nearest)
+        return nearest 
+        
+    @staticmethod
     def pointSegmentDistanceSquared(P, A, B):
         """Returns the distance from point P to the nearest point on segment AB, squared. 
         It saves compute to leave things squared rather than calculating the sqrt.
         Note that the dot product of a vector with itself is the length of that vector, squared.
         """
         
-        ab = B - A 
-        lengthSquared = QPointF.dotProduct(ab, ab) # The dot product of a vector with itself is its length, squared
+        closest = Utils.nearestPointOnLineToPoint(A,B,P)
         
-        if lengthSquared == 0.0: # if seg is of length 0: 
-            ap = P - A
-            return QPointF.dotProduct(ap)
-        t = QPointF.dotProduct(P - A) / lengthSquared # t is the projection of AP onto AB, as a proportion of the length of AB
-        t = np.clip(t, 0, 1) # np.clip is a clamp ; bound a value between min and max. clip t between 0 and 1, to keep the proportion between the segment endpoints
-        closest = A + ab*t  # closest point to p is A + vectorab*t
         d = P - closest # d is the vector between p and the closest point on seg to d.
         return QPointF.dotProduct(d,d)
+
 
     @staticmethod
     def segmentSegmentDistanceSquared(A, B , C, D): 

@@ -82,7 +82,7 @@ class FootprintItem(Reference, QGraphicsItem):
                 continue 
             child.updateRtree()
             child.setSceneBounds()
-            child.setSceneBuffer()
+            child.setSceneStroker()
             child.setSceneTerminals()
 
         # When footprint moves, need to update ratsnest. How do I run MainWindow.updateRatsnest from here? A: signals and slots. As QObjects have sig/slots, and QGraphicsItems are not Qobjects, we would need to subclass QObject to use signals/slots... (Ended up emitting signal if scene.mouseGrabber is FootprintItem)
