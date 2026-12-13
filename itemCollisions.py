@@ -19,8 +19,9 @@ def viaViaCollision(via1, via2, clearance): #considerClearance):
     circle2 = Circle( via2.center() , via2.outerRadius()) 
 
     collision = shapeCollisions.circleCircleCollision(circle1 , circle2)
-    print()
-    print('VIAVIACOLLISION:', collision)
+    
+    if collision:
+        print('VIAVIACOLLISION:', collision)
     
     return collision
 

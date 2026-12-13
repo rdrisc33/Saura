@@ -61,7 +61,8 @@ app = QApplication(sys.argv)
 defaultTraceWidth = .2
     
 class Utils: 
-
+    lineSnapThreshold = 20 # TODO: make this change with zoom? 
+    
     class ItemType(Enum): # Had a circular import error when using isinstance(item, Trace) in via.py and vv in trace.py. Could move traceviapadzone to CI, or use an enum
         Via         = 0
         Trace       = 1

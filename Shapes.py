@@ -2,8 +2,8 @@ from utils import *
 
 class Circle():
     def __init__(self, center, radius):
-        print('CENTER:', type(center), center)
-        print('RADIUS:', radius)
+        # print('CENTER:', type(center), center)
+        # print('RADIUS:', radius)
         self.center = center
         self.radius = radius 
         self.x      = center.x()

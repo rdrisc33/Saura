@@ -37,7 +37,7 @@ class Via(ConnectivityItem, QGraphicsItem):
         self.octagonalBuffer(self.clearance(), 40)
                 
     def boundingRect(self):
-        print('VIA.BOUNDINGRECT:', self._boundingRect)
+        # print('VIA.BOUNDINGRECT:', self._boundingRect)
         return self._boundingRect 
         
     def paint(self, painter, option, widget): # QGraphicsItem.paint reimplementation to draw the aspects of a via: a clearance indicator and some colored circles. Be sure to use QRectFs, or, all values will be cast to int
@@ -178,7 +178,7 @@ class Via(ConnectivityItem, QGraphicsItem):
         return self._clearance
 
     def nearestSceneSnap(self, pos): # Via only has one snap; center. But since TraceItem has two snaps, all items need this method to maintain consistent API.
-        return self.scenePos()
+        return self.center() # which should be scenePos 
 
     def net(self):
         return self._net 

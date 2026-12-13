@@ -279,7 +279,7 @@ class BoardScene( DrawScene, QGraphicsScene):
         if isinstance(item, ConnectivityItem):
             self.ids.pop(item.id()) # Remove from ids 
             for layer in item.layers(): 
-                self.rtrees[layer].delete(item.id(), item.sceneBufferedBounds()) # Remove from idx. Index().delete(id, bounds) : Deletes an item from the index by id and coordinates. Note Index id uniqueness is up to the user to implement
+                self.rtrees[layer].delete(item.id(), item.clearanceBounds()) # Remove from idx. Index().delete(id, bounds) : Deletes an item from the index by id and coordinates. Note Index id uniqueness is up to the user to implement
         
         if isinstance(item, FootprintItem):
             pass

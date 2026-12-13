@@ -119,22 +119,17 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
         self.updateRtree()
 
                 
-    def nearestSceneSnap(self, pos):
-        """return the snappable point nearest to 'pos'. p1 and p2 are possible snap points for traces. Pads, zones, and vias have just one snap point; their centroid"""
+    def nearestSnap(self, pos):
+        """return the snappable point nearest to 'pos'. Possible snap points for traces include any point on the center line. Pads, zones, and vias have just one snap point; their centroid"""
         # calculate distance from p1,p2 to pos 
         # calculate min distance and return corresponding point
-        
-        if Utils.distance(pos, self.p1()) <= Utils.distance(pos, self.p2()): 
+        # TODO: make the nearestPointOnLine also be on the grid
+        if Utils.distance(pos, self.p1()) <= Utils.lineSnapThreshold:
             return self.p1() 
-        else: 
+        if Utils.distance(pos, self.p2()) <= Utils.lineSnapThreshold:
             return self.p2()
+        return Utils.nearestPointOnLineToPoint(self.p1(), self.p2() , pos) # TODO: change to make snap point on-grid. Note cant just use scene.snapToGrid()
     
-    def netCollision(self): # Returns true if there are any net collisions, else False. A net collision occurs when two items overlap, on the same layer, with different, nonNone, nets.
-        # hitItems = self.queryRtrees(self.scene().activeLayer()) 
-        hitItems = self.queryRtrees()
-        for hitItem in hitItems: 
-            pass
-
     def sceneTerminals(self):
         return [ self.mapToScene(self.line().p1()), self.mapToScene(self.line().p1()) ]
     # def sceneTerminals(self):#  

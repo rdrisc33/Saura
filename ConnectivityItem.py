@@ -23,17 +23,19 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         self._clearanceBounds       = None
         self._net                   = None 
         
-        
+    def setPos(self, *args, **kwargs):
+        super().setPos(*args, **kwargs) # Move to proposed position
+        if self.scene():
+            self.updateRtree() # Let the rtree know 
+
     def connections(self):
-        """Returns a 2-tuple(legal:list , illegal:list). legal is a list of legally connected items. Illegal is a list of illegally connected items, aka short circuits or shorts.
+        """Returns a 2-tuple(legal:list , illegal:list). legal is a list of legally connected items. Illegal is a list of illegally connected items, aka short circuits aka shorts.
         Note return includes only immediate connections; this function is NOT recursive:  To get all items which connect to self, as well as all items which connect to those items, and all items which connect to those items, recursively, see connectionsRecursive.
         """
-        # connections = [] 
+        print('CONNECTIONS:')
         legal = []
         illegal = [] 
         hitItems = self.queryRtrees()
-        print()
-        print('CONNECTIONS:')
         for hitItem in hitItems: 
             print('HITITEMS:', [hitItem for hitItem in hitItems if hitItem is not self])
             if hitItem == self: 
@@ -47,7 +49,44 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
                     illegal.append(hitItem)
 
         return legal , illegal 
+    
+    def connectionsRecursive(self):
+        legal = [] 
+        illegal = [] 
+        visitedItems = []
+        queue = [] 
 
+        queue = [self]
+
+        while queue: 
+            item = queue.pop(0)
+            
+            if item in visitedItems:
+                continue 
+            visitedItems.append(item)
+
+            hitItems = item.queryRtrees()
+            for hitItem in hitItems:
+            
+                if hitItem in visitedItems:
+                    continue
+
+                connects, isLegal = item.connectsWithItem(hitItem)
+                if connects: 
+                    queue.append(hitItem) # Now we need to investigate hitItem for further connectioons
+                    if isLegal: 
+                        legal.append(hitItem)
+                    if not isLegal:
+                        illegal.append(hitItem) # If all I want to know is whether ANY recursive connections are illegal, this is where I should stop
+
+        print('CONNECTIONSRECURSIVE:')
+        print('LEGAL:', legal)
+        print('ILLEGAL:', illegal)
+        return legal, illegal
+    
+        
+        
+        
     def layerMatch(self, item):
         """Returns True if at least one of self's layers are equal to item's layers. If layers don't match, then there's no way two items connect."""
         layerMatch = False
@@ -253,70 +292,71 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
     def mouseMoveEvent(self, event): 
         print()
         print('CONNECTIVITYITEM.MME')
-        
         if (event.buttons() & Qt.MouseButton.LeftButton ) and (self.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable): # Only move if the item is movable, and the mouse left button is clicked. https://github.com/qt/qtbase/blob/dev/src/widgets/graphicsview/qgraphicsitem.cpp if ((event->buttons() & Qt::LeftButton) && (flags() & ItemIsMovable)) {
             pos = self.scene().snapToGrid(event.scenePos() - self._offset )
-            self.tentativeMove(pos) # Try to move to pos, as long as we detect no net collisions
-
-    # @staticmethod
-    # def netsAreJoinable(nets):
-            
-    #     nonNoneNets = [net for net in nets if not net is None] 
+            self.tentativeMove(pos, event) # Try to move to pos, as long as we detect no net collisions  
         
-    #     if len(nonNoneNets) == 0: # Then the only net was None, which is allowed, and always joinable
-    #         return True
-                
-    #     elif len(nonNoneNets) == 1: # If there is one net, there are no net conflicts.
-    #         return True 
-            
-    #     elif len(nonNoneNets) > 1: 
-    #         print(f'UNRESOLVABLE NETS: { *nonNoneNets, self.net()}')
-    #         return False
-
-    #     raise TypeError('NETS WAS SUPPOSED TO BE AN ITERABLE BUT AS WE REACHED HERE IT SEEMS THAT IS NOT THE CASE')
-        
-        
-    def tentativeMove(self, pos): # Move here but move back if there are obstructions # This implementation really only suits via&zone. trace don't move like them, and pad never mouseMoves. 
+    def tentativeMove(self, pos, event): # Move here but move back if there are obstructions # This implementation really only suits via&zone. trace don't move like them, and pad never mouseMoves. 
+        print()
+        print('TENTATIVEMOVE')
         self._previousPos = self.scenePos()  # Save the previous position
         
-        self.setPos(pos) # Move to proposed position
-        # nets = self.scene().netsBeneathItem(self)
-        legal, illegal = self.connections()
-        if not illegal: # Then we can stay here. If we stay here, we must update the rtree
-            self.updateRtree() 
-        else: # revert
-            self.setPos(self._previousPos)
+        self.setPos(pos) # Move to proposed position ( Know we may have to undo this if move is illegal )
+        
+        legal, illegal = self.connections() 
+        print('LEGAL:', legal)
+        print('ILLEGAL:', illegal)
+# Fine movement if user is holding ctrl
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier: # If ctrl is held:
+            print('CTRL HELD')
+            if illegal: # revert
+                self.setPos(self._previousPos)
+# # Normal movement
+        else: # If control is NOT held, normal, snap to other connectivityItems
+            print('CTRL NOT HELD')
+            if (illegal) and (not legal): #revert
+                self.setPos(self._previousPos)
+                
+            elif legal: # If snap targets found, sort legal, then snap to nearest 
+                # for l in legal: 
+                    # print('L:', l)
+                    # print('NEARESTSNAP(EVENT.SCENEPOS()):', l.nearestSnap(event.scenePos()))
+                    
+                legal.sort(key = lambda l: Utils.distance(l.nearestSnap(event.scenePos()) , event.scenePos()))
+                self.setPos(legal[0].nearestSnap(event.scenePos()))
+                # But revert if there are illegals @snapPos. Involves checking connections 
+                legal , illegal = self.connections()
+                if illegal:
+                    self.setPos(self._previousPos)
             
-    def mouseReleaseEvent(self, event):
+                
+    def mouseReleaseEvent(self, event): # NOTE Something about this function causes kernel crash upon completing laying of trace.
         print('CONNECTIVITYITEM.MRE')
-        legal, illegal = self.connections()
+        legal, illegal = self.connectionsRecursive() # No crash
         if illegal: 
-            print('PROBLEM: WE ARE NOT SUPPOSED TO BE ABLE TO MOVE ANYWHERE ILLEGAL')
+            print('PROBLEM: WE ARE NOT SUPPOSED TO BE ABLE TO MOVE ANYWHERE ILLEGAL YET WE DID')
+            # raise ValueError('WE ARE NOT SUPPOSED TO BE ABLE TO MOVE ANYWHERE ILLEGAL YET WE DID')# RAISE CRASHES KERNEL!!!
         else: 
             nets = set( [self.net()] )
             for connection in legal: 
                 nets.add(connection.net())
 
+
             if None in nets: # Then we have a chance to resolve the None net(s)
                 nonNoneNets = [ net for net in nets if net is not None ]
                 if len(nonNoneNets) == 1: # Then the None net resolves to nonNoneNets[0]. And 
+                    print()
+                    print('NONNONENETS:', nonNoneNets)
                     for connection in legal: 
                         if connection.net() == None: 
                             connection.setNet(nonNoneNets[0]) 
                             # We had to iterate over legal twice. The first time to look at all the nets in legal, so we could see if any were None, and there was another net that the None net could resolve to. Then a second time, to reassign the None net to a nonNone net. 
-TODO This needs testing
-                    
+                # else: 
+                #     raise ValueError('len(nonNoneNets) is expected to be 1 here but is > 1')
+                print('PROBLEM: len(nonNoneNets) is expected to be 1 here but is > 1')
                 
-                
-            
-        
         super().mouseReleaseEvent(event) 
         
-    # def bounds(self): Not used anywhere. Phase out.
-    #     return self._bounds
-    # def setBounds(self): # UNBUFFERED bounds. Local position. Used for .... ? 
-    #     rect =self.boundingRect()
-    #     self._bounds = ( rect.left() , rect.top() , rect.right() , rect.bottom() ) 
 
     def sceneBounds(self):
         return self._sceneBounds
@@ -344,7 +384,7 @@ TODO This needs testing
             return sorted(self.sceneTerminals() , key = lambda t : Utils.distance(t , point))[0]
 
     def queryRtrees(self):
-        """query MainWindow.rtrees for self.sceneBufferedBounds() at each layer in self.layers """
+        """query self.scene().rtrees for self.clearanceBounds() at each layer in self.layers """
         # print('self.SceneBufferedBounds():', self.sceneBufferedBounds())
         hitIds = [] 
         for layer in self.layers(): 
@@ -353,20 +393,6 @@ TODO This needs testing
         # print(f'HIT {len(hitIds)} ITEMS')
         hitItems = [self.scene().ids[hitId] for hitId in hitIds]
         return hitItems
-    
-    # def showLayer(self, layer): 
-    #     for childItem in self.childItems(): 
-    #         if not isinstance(childItem, LayerItem):
-    #             continue 
-    #         childItem.showLayer(layer)
-            
-    # def hideLayer(self, layer):
-    #     for childItem in self.childItems():
-    #         if not isinstance(childItem, LayerItem):
-    #             continue 
-    #         if childItem.layer() == layer: 
-    #             childItem.hide()
-    #         # childItem.hideLayer(layer)
             
     def insertIntoRtree(self): 
         for layer in self.layers(): 
