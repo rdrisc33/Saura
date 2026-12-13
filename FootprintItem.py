@@ -739,7 +739,7 @@ class Pad(ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
             
         self.setLayers(layers)
             
-        super().__init__(layers = layers, parent = parent) 
+        super().__init__(clearance=Utils.padClearance, layers = layers, parent = parent) 
         
         self.setAcceptedMouseButtons(Qt.MouseButton.NoButton) # Turn off accepted mouse buttons so that Pads cannot get mouseMoveEvents;cannot become mouse grabber; cannot 'eat up' the mouse events for the pad's footprint
         self._terminal          = None 
@@ -761,7 +761,20 @@ class Pad(ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
 
         self.setSceneTerminals() # Pad only has one terminal, but have the option of having it in a list, for a consistent api, with Trace, which has two terminals.
         self.setupNameItem()
+        
+    def propagations(self):
+        """Returns a list of positions, representing terminals connected to this pad. Propagations is used to make ratsnest. This is under Pad b/c pads are the only CI in the business of propagating."""
+        print()
+        print('PROPAGATIONS:')
+        G = []
+        propagations = self.sceneTerminals() # propagations starts off as/includes self's terminals 
+        legals , illegals = self.connectionsRecursive()
 
+        for connection in legals.extend(illegals): 
+            propagations.extend(connection.terminals())
+            
+        print('PROPAGATED TO',len(propagations), 'POSITIONS')
+        
     def boundingRect(self):
         return self._boundingRect
 
