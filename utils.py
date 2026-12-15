@@ -61,6 +61,10 @@ app = QApplication(sys.argv)
 defaultTraceWidth = .2
     
 class Utils: 
+    boardSceneClearance = 1 
+    defaultTraceWidth   = 2
+    defaultTraceClearance = 1
+    padClearance        = 1 
     lineSnapThreshold = 20 # TODO: make this change with zoom? 
     
     class ItemType(Enum): # Had a circular import error when using isinstance(item, Trace) in via.py and vv in trace.py. Could move traceviapadzone to CI, or use an enum
@@ -240,25 +244,23 @@ class Utils:
     def nearestPointOnLineToPoint(A,B,P): 
         """Returns the point on AB nearest to point P. In QPointF."""
         # Why does type hinting suggest this returns a float? It returns a QPointF, I checked. Perhaps b/c nearest = a sum and a product? 
-        print()
-        print('NEAREST POINT ON LINE TO POINT:')
+        # print()
+        # print('NEAREST POINT ON LINE TO POINT:')
         ab = B - A 
-        print('ab:', ab)
         # print('AB:', ab)
         lengthSquared = QPointF.dotProduct(ab, ab) # The dot product of a vector with itself is its length, squared
-        print('LENGTHSQUARED:', lengthSquared)
+        # print('LENGTHSQUARED:', lengthSquared)
         ap = P - A
-        print('AP:', ap)
         # print('AP:', ap)
         if lengthSquared == 0.0: # if seg is of length 0, just return either A or B b/c they are equal. Tho technically 
             print('PROBLEM: SEG AB IS OF 0 LENGTH BUT SHOULD HAVE NONZERO LENGTH')
             return A 
         t = QPointF.dotProduct(ap, ab) /lengthSquared # t is the projection of AP onto AB, as a proportion of the length of AB NOTE that we can keep lenSquared, no need for sqrt, because dP(ap,ab) / length is the distance from A to nearest, and divide again to get t, the proportion along length of AB
-        print('T:', t)
+        # print('T:', t)
         t = np.clip(t, 0, 1) # np.clip is a clamp ; bound a value between min and max. clip t between 0 and 1, to keep the proportion between the segment endpoints
-        print('T:', t)
+        # print('T:', t)
         nearest = A + ab*t  # closest point to p is A + vectorab*t. This is sometimes returning a float. Which suggests that somehow both A and ab are casting from QPointF to float... Huh?
-        print('NEAREST:', nearest)
+        # print('NEAREST:', nearest)
         return nearest 
         
     @staticmethod
@@ -742,7 +744,7 @@ ss_filters_columns = [Column("table_name", Text, nullable = False) ,
         Column("custom", Text), 
         ]
   
-verbose = False
+verbose = True
 class CreateChoices(Enum):
   DRAW = 0
   DOWNLOAD = 1 

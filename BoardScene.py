@@ -46,7 +46,7 @@ class BoardScene( DrawScene, QGraphicsScene):
     def __init__(self, parent = None, *args, **kwargs):
         super().__init__(parent, *args, **kwargs) 
 
-        self.setActiveClearance(4) # 4pixels dummy value for now. active clearance is None when nothing is selected. If something actively being drawn, active clearance takes on that item's clearance. Printed on status bar.
+        self.setActiveClearance(Utils.boardSceneClearance) # 4pixels dummy value for now. active clearance is None when nothing is selected. If something actively being drawn, active clearance takes on that item's clearance. Printed on status bar.
         self._collidingCourtyards = set()
 # self.courtyardItems = {'Front':[] , 'Back':[]}
         
@@ -73,10 +73,10 @@ class BoardScene( DrawScene, QGraphicsScene):
         self.startPosition             = None                      # Representing the start of the trace currently being drawn; the scenePos of a mouse click while in addTraceMode.
         self.goal_position              = None                      # Representing the end of the trace currently being drawn, the scenePos of the seeker
         self.startAngle                = None                      # Representing the direction user wishes hor vert or 45 degree trace to go, as user indicates w/mouse. Is float value for radians indicating angle
-        self._traceWidth                = 0.2                       # The currently selected traceWidth(). Default .2mm. When user draws new traces, they are drawn with this traceWidth().
+        self._traceWidth                = None # 0.2               # Use setter b/c needs to be cast to float. bc Qt.
         self._graph                     = np.zeros( ( 10, 10) ) 
-        self._copperItems               = defaultdict(list)
-        self._layerItems                = defaultdict(list) 
+        # self._copperItems               = defaultdict(list)
+        # self._layerItems                = defaultdict(list) 
         self._showingLayers             = Utils.layers
         
         self.seeker.setPen(QPen(Qt.GlobalColor.green, 0)) 
@@ -89,8 +89,11 @@ class BoardScene( DrawScene, QGraphicsScene):
         self.addItem(origin_item)
         self.setMode(Utils.BoardSceneMode.NormalMode)
 
-        self.setActiveNet(self._activeNet)       
+        self.setActiveNet(self._activeNet)     
+        self.setTraceWidth(Utils.defaultTraceWidth)  
 
+
+        
     def showingLayers(self): 
         return self._showingLayers
     def setShowingLayers(self, showingLayers):
@@ -101,12 +104,12 @@ class BoardScene( DrawScene, QGraphicsScene):
         for item in self.items(point): 
             if isinstance(item, ConnectivityItem): 
                 # print('BS.ACTIVELAYER:' , self.activeLayer())
-                print('ITEM.LAYERS:', item.layers())
-                print('ITEM.NET:', item.net())
+                # print('ITEM.LAYERS:', item.layers())
+                # print('ITEM.NET:', item.net())
                 if self.activeLayer() in item.layers():
                     nets.add(item.net())
 
-        print('NETSBENEATH:', nets)
+        # print('NETSBENEATH:', nets)
         return list(nets)
 
     def resolveNets(self, nets): 
@@ -189,7 +192,7 @@ class BoardScene( DrawScene, QGraphicsScene):
         return self._activeNet 
     
     def setActiveNet(self, activeNet:str|None):
-        print('SETACTIVENET:', activeNet)
+        # print('SETACTIVENET:', activeNet)
         self._activeNet = activeNet
         self.activeNetSet.emit(str(self._activeNet)) # Emit activeNet to display on statusBar. activeNet may be None so cast to str b4 sending
         
@@ -250,7 +253,6 @@ class BoardScene( DrawScene, QGraphicsScene):
         super().addItem(item)
         
         if isinstance(item, LayersItem):
-            print('ADDING LAYERSITEM')
             
             if self.activeLayer() in self.showingLayers():
                 item.showLayer(self.activeLayer())
@@ -371,34 +373,7 @@ class BoardScene( DrawScene, QGraphicsScene):
         print(f"SET MODE TO {mode}")
 
 
-    def addTraceModeMousePressEvent(self, event):
-        print()
-        print('ADDTRACEMODEMOUSEPRESSEVENT')
-        
-        if self.ffline is not None: # If there is an existing ffline, we are done with it, add it to scene
-            self.ffline.finalize() # Remove traces from scene if any are of 0 length
-            self.ffline.setNet(self.activeNet())
-        if self._line : 
-            self.removeItem(self._line)
 
-        self.startPosition = self.seeker.scenePos() # ffline begins wherever seeker(not mouse) is 
-        print()
-        print('SELF.STARTPOSIITON:', self.startPosition) 
-        # self.ffline = Ffline(QPointF(0,0), QPointF(0,0) , self) 
-        self.ffline = Ffline(self.seeker.scenePos(), self.seeker.scenePos(), self.traceWidth(), self.activeClearance(), self.activeNet(), [self.activeLayer()], self)
-        
- # A line drawn from position of click to current mouse position. 
-        # self._line =  LayersLineItem(['F.Cu'], QLineF(self.seeker.scenePos(), self.seeker.scenePos()))
-        self._line =  QGraphicsLineItem( QLineF(self.seeker.scenePos(), self.seeker.scenePos()))
-        self._line.setPen(QPen(Qt.GlobalColor.black , 0, s = Qt.PenStyle.DashLine))
-        self.addItem(self._line)      
-
-        self.octant = None 
-        self.quadrant = None 
-        self.startAngle = None # Traces can be hor, vert, or at 45 degrees. Mouse movement hints at initial direction trace should travel in
-        self.startAngleThreshold = self.gridSpacingMm * self.dpi/25.4 # Conversion of mm to pixels # intial_direction may be set while within this circular threshold
-    
-    #             item.setPen(QPen(item.pen().color() , traceWidth)) # Preserve pen_color ( Due to qt quirks;cosmetic pen cannot change to non-zero width), we have to replace entire qpen)
     def queryRtrees(self, bounds, layer, queryType=Utils.RTreeQueryType.Intersection ):
         """Query the rtree at 'layer' for 'bounds' if 'queryType' is Utils.Intersection.
         Query the rtree for nearest neighbor to 'bounds' if 'queryType' is Utils.Nearest."""
@@ -413,22 +388,42 @@ class BoardScene( DrawScene, QGraphicsScene):
             
     def netsAreJoinable(self, net1, net2): 
         joinable = False 
-        if ( net1 == Net() ) or ( net2== Net() ): 
+        if ( net1 == None ) or ( net2== None ): 
             return True 
 
         elif net1 == net2: 
             return True 
         return False
-        # if ( net1.priority() == Utils.NetPriority.Pad ) or ( net2.priority() == Utils.NetPriority.Pad ): 
-        #     joinable = True 
-        # if ( net1.priority() == Utils.NetPriority.NetSymbol ) or ( net2.priority() == Utils.NetPriority.NetSymbol ): 
-        #     joinable = True
 
-        # print('NET1:', net1)
-        # print('NET2:', net2) 
-        # print('JOINABLE:', joinable)
+
+    def mouseMoveEvent(self, event):
+        # print('BOARDSCENE.MOUSEMOVEEVENT')
         
-        # return joinable 
+        activeNet = self.resolveNets(self.netsBeneathPoint(self.seeker.scenePos()))
+        # print('ACTIVENET:', activeNet)
+        self.setActiveNet(activeNet)
+
+
+        if self._line : 
+            self._line.setLine(QLineF(self._line.line().p1() , event.scenePos())) # _line is drawn to current CURSOR not seeker position. _line is just for debugging.
+
+        
+        super().mouseMoveEvent(event) 
+
+        if self.mode() == Utils.BoardSceneMode.NormalMode:
+           self.normalModeMouseMoveEvent(event)
+        elif self.mode() == Utils.BoardSceneMode.AddTraceMode:
+            self.addTraceModeMouseMoveEvent(event)
+        elif self.mode() == Utils.BoardSceneMode.AddViaMode:
+            self.addViaModeMouseMoveEvent(event)
+
+        if self.mouseGrabberItem(): 
+            
+            if isinstance(self.mouseGrabberItem(), FootprintItem):
+                # print('GRABBING FOOTPRINT')
+                self.footprintMoved.emit(self.mouseGrabberItem()) # MW.board.scene().footprintMoved.connect(updateRatsnest)
+                # self.collidingCourtyards(self.mouseGrabberItem(), verbose=True)
+# Need to clear  set colliding courtyards to NoBrush then clear self._collidingCourtyards on mouseReleaseEvent, too
 
     def normalModeMouseMoveEvent(self, event): # Detect underlying items with .seeker. Move seeker accordingly; seeker ends up snapped to point of interest POI or grid.
         
@@ -438,12 +433,11 @@ class BoardScene( DrawScene, QGraphicsScene):
         # super().mouseMoveEvent(event)
     
     def addTraceModeMouseMoveEvent(self, event):
-        print() 
-        print('ADDTRACEMODEMOUSEMOVEEVENT')
-        self.joinable = False # flag for if nets are joinable or not 
-        if self._line : 
-            self._line.setLine(QLineF(self._line.line().p1() , event.scenePos())) # _line is drawn to current CURSOR not seeker position. _line is just for debugging.
-
+        # print() 
+        # print('ADDTRACEMODEMOUSEMOVEEVENT')
+        # self.joinable = False # flag for if nets are joinable or not 
+        # if self._line : 
+        #     self._line.setLine(QLineF(self._line.line().p1() , event.scenePos())) # _line is drawn to current CURSOR not seeker position. _line is just for debugging.
         previousSeekerPos = self.seeker.scenePos() # Save for possible revert
 
         self.seeker.setPos(event.scenePos()) # FIRST, we set to the raw event.scenePos(), aka cursor position. If there are any terminals at this position, we snap to them, as long as nets are resolvable, otherwise we revert. If there's no terminals, then we snap to grid.
@@ -453,12 +447,15 @@ class BoardScene( DrawScene, QGraphicsScene):
         # r = self.seeker.mapToScene(self.seeker.boundingRect()).boundingRect()
         # seekerBounds = ( r.left(), r.top(), r.right() , r.bottom())
         bounds = self.seeker.sceneBounds()
-        print('SEEKERBOUNDS:', bounds)
+        # print('SEEKERBOUNDS:', bounds)
         hitItems = self.queryRtrees( bounds, self.activeLayer()) 
         hitItems = [hitItem for hitItem in hitItems if self.seeker.collidesWithItem(hitItem)] # Filter out hitItems outside of seeker circle
         hitItems.sort(key=lambda hitItem: Utils.distance( self.seeker.scenePos(), hitItem.nearestTerminal(self.seeker.scenePos())))
-        print('HITITEMS:', hitItems)
+        # print('HITITEMS:', hitItems)
         
+        if hitItems: # Then lets format pretty
+            print() 
+            
         for hitItem in hitItems:  # We need to compare nets of currently drawing trace against terminal nets, to see if the trace net is compatible with the terminal net. For example a terminal with a net of 3V3 is not connectable to a trace of GND. 
             if self.ffline: 
                 if (hitItem is self.ffline._traceA) or (hitItem is self.ffline._traceB): 
@@ -484,7 +481,7 @@ class BoardScene( DrawScene, QGraphicsScene):
                 snappedToTerminal = True 
                 break
 
-        if(hitItems) and (not snappedToTerminal):  # If there were hitITems, but none were snappable, that means there was a net collision, so DON'T MOVE HERE
+        if(hitItems) and (not snappedToTerminal):  # If hit something, but couldn't snap, that means there was a net conflict, so DON'T MOVE HERE
             self.seeker.setPos(previousSeekerPos)
             if not self.startPosition :
                 self.ffline.setPoints(self.startPosition, previousSeekerPos)
@@ -493,51 +490,12 @@ class BoardScene( DrawScene, QGraphicsScene):
             if self.startPosition is not None : # If we previously pressed mouse, we are drawing a trace. Use the mouse position to sense startAngle. Note is not None used because QPoint(0,0) evaluates False while QPoint(1,1) evaluates True; QPoint if testing shouldn't be used, so we compare against None.
                 self.ffline.setPoints(self.startPosition, self.seeker.scenePos()) # This will update the ffline from here to there
 
-        print('SCENE.ACTIVENET():', self.activeNet())
+        # print('SCENE.ACTIVENET():', self.activeNet())
 
-        activeNet = self.resolveNets(self.netsBeneathPoint(self.seeker.scenePos()))
-        print('ACTIVENET:', activeNet)
-        self.setActiveNet(activeNet)
+        # activeNet = self.resolveNets(self.netsBeneathPoint(self.seeker.scenePos()))
+        # # print('ACTIVENET:', activeNet)
+        # self.setActiveNet(activeNet)
         
-    def mouseReleaseEvent(self, event): 
-        if self.mode() == Utils.BoardSceneMode.NormalMode: 
-            super().mouseReleaseEvent(event)
-        elif self.mode() == Utils.BoardSceneMode.AddTraceMode: 
-            # if self.ffline.here == self.ffline.there: 
-            #     self.removeItem(self.ffline) 
-            pass
-        elif self.mode() == Utils.BoardSceneMode.AddViaMode: 
-            pass 
-
-        # for footprint in self._collidingCourtyards: # Need to clear  set colliding courtyards to NoBrush then clear self._collidingCourtyards on mouseReleaseEvent
-        #     footprint.courtyardPathItem().setBrush(Qt.NoBrush)
-        # self._collidingCourtyards.clear()
-
-          
-    def a_star(self): # A* pathfinding: 
-        pass
-
-    # @Slot(dict, str)
-    # def add_part(self, part:dict, value = None):
-    #     item = MyFootprintItem(part)
-    #     item.setPos(100,100) # For now just get it away from the topLeft corner
-    #     self.addItem(item)
-    #     print()
-    #     print('ADDED SYMBOL TO SCHEMATIC')
-         
-    @Slot(dict) # (part) The name of the sql table which was changed
-    def reload_part(self, part):
-        print()
-        print('BOARDSCENE.RELOADPART')
-        for item in self.items():
-            if isinstance(item, FootprintItem):
-                
-                new_item = FootprintItem(part, item.value(), item.id(), item.reference()) # Create new part symbol. Officially, this is overkill since we only NEED a new item if we set a new symbol, but brute force here makes for simple code  
-                
-                new_item.setPos(item.scenePos())
-                self.removeItem(item) # or is it item.setParent(None) 
-                self.addItem(new_item)
-
     def mousePressEvent(self, event): 
         print()
         print('BOARDSCENE.MOUSEPRESSEVENT')
@@ -553,30 +511,75 @@ class BoardScene( DrawScene, QGraphicsScene):
         
         else: 
             super().mousePressEvent(event)
-               
-    def mouseMoveEvent(self, event):
-        # print('BOARDSCENE.MOUSEMOVEEVENT')
-        
-        activeNet = self.resolveNets(self.netsBeneathPoint(self.seeker.scenePos()))
-        print('ACTIVENET:', activeNet)
-        self.setActiveNet(activeNet)
-        
-        super().mouseMoveEvent(event) 
-
-        if self.mode() == Utils.BoardSceneMode.NormalMode:
-           self.normalModeMouseMoveEvent(event)
-        elif self.mode() == Utils.BoardSceneMode.AddTraceMode:
-            self.addTraceModeMouseMoveEvent(event)
-        elif self.mode() == Utils.BoardSceneMode.AddViaMode:
-            self.addViaModeMouseMoveEvent(event)
-
-        if self.mouseGrabberItem(): 
             
-            if isinstance(self.mouseGrabberItem(), FootprintItem):
-                # print('GRABBING FOOTPRINT')
-                self.footprintMoved.emit(self.mouseGrabberItem()) # MW.board.scene().footprintMoved.connect(updateRatsnest)
-                # self.collidingCourtyards(self.mouseGrabberItem(), verbose=True)
-# Need to clear  set colliding courtyards to NoBrush then clear self._collidingCourtyards on mouseReleaseEvent, too
+    def addTraceModeMousePressEvent(self, event):
+        print()
+        print('ADDTRACEMODEMOUSEPRESSEVENT')
+        
+        if self.ffline is not None: # If there is an existing ffline, we are done with it, add it to scene
+            self.ffline.finalize() # Remove traces from scene if any are of 0 length
+            self.ffline.setNet(self.activeNet())
+        if self._line : 
+            self.removeItem(self._line)
+
+        self.startPosition = self.seeker.scenePos() # ffline begins wherever seeker(not mouse) is 
+        print()
+        print('SELF.STARTPOSIITON:', self.startPosition) 
+        # self.ffline = Ffline(QPointF(0,0), QPointF(0,0) , self) 
+        
+        if self.ffline is None: # If we have not yet begun tracing, confirm there is room for ffline at current position
+            self.ffline = Ffline(self.seeker.scenePos(), self.seeker.scenePos(), self.traceWidth(), self.activeClearance(), self.activeNet(), [self.activeLayer()], self)
+            legals, illegals = self.ffline.clearanceIntrusions() # Check if ffline fits here 
+            if illegals: # Then ffline does not fit here, cease this function
+                return 
+            elif legals: 
+                if self.net() is None: # Then we have a chance to take on the net of any connected items 
+                    legals, illegals = self.ffline.connections() # Check any connected nets, so that we can assign this ffline a net 
+                    if not illegals: # If nothing illegal
+                        nets = set( [item.net() for item in legals] ) 
+                        net = self.resolveNets(nets)
+                        if net != 'unresolved': # If the net is resolved: 
+                            self.ffline.setNet(net)
+
+# This is similar to something we do elsewhere...
+                            
+                    
+            
+        self.ffline = Ffline(self.seeker.scenePos(), self.seeker.scenePos(), self.traceWidth(), self.activeClearance(), self.activeNet(), [self.activeLayer()], self)
+        
+ # A line drawn from position of click to current mouse position. 
+        # self._line =  LayersLineItem(['F.Cu'], QLineF(self.seeker.scenePos(), self.seeker.scenePos()))
+        self._line =  QGraphicsLineItem( QLineF(self.seeker.scenePos(), self.seeker.scenePos()))
+        self._line.setPen(QPen(Qt.GlobalColor.black , 0, s = Qt.PenStyle.DashLine))
+        self.addItem(self._line)      
+
+        # self.octant = None 
+        self.quadrant = None 
+        self.startAngle = None # Traces can be hor, vert, or at 45 degrees. Mouse movement hints at initial direction trace should travel in
+        self.startAngleThreshold = self.gridSpacingMm * self.dpi/25.4 # Conversion of mm to pixels # intial_direction may be set while within this circular threshold
+    
+    #             item.setPen(QPen(item.pen().color() , traceWidth)) # Preserve pen_color ( Due to qt quirks;cosmetic pen cannot change to non-zero width), we have to replace entire qpen)
+    
+    def mouseReleaseEvent(self, event): 
+        if self.mode() == Utils.BoardSceneMode.NormalMode: 
+            super().mouseReleaseEvent(event)
+        elif self.mode() == Utils.BoardSceneMode.AddTraceMode: 
+            pass
+        elif self.mode() == Utils.BoardSceneMode.AddViaMode: 
+            pass 
+         
+    @Slot(dict) # (part) The name of the sql table which was changed
+    def reload_part(self, part):
+        print()
+        print('BOARDSCENE.RELOADPART')
+        for item in self.items():
+            if isinstance(item, FootprintItem):
+                
+                new_item = FootprintItem(part, item.value(), item.id(), item.reference()) # Create new part symbol. Officially, this is overkill since we only NEED a new item if we set a new symbol, but brute force here makes for simple code  
+                
+                new_item.setPos(item.scenePos())
+                self.removeItem(item) # or is it item.setParent(None) 
+                self.addItem(new_item)
 
     def addViaModeMouseMoveEvent(self, event): 
         print('AVMMME')

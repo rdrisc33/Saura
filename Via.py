@@ -12,7 +12,6 @@ class Via(ConnectivityItem, QGraphicsItem):
         self._itemType = Utils.ItemType.Via
         
         super().__init__( clearance= clearance, layers = layers)
-        self.setAcceptHoverEvents(True)
 
         self._pen = Qt.NoPen
         self._brush = Qt.NoBrush
@@ -193,15 +192,6 @@ class Via(ConnectivityItem, QGraphicsItem):
         
     def sceneTerminal(self):
         return self.center()
-    # def sceneTerminal(self): 
-    #     return self.scenePos()
-    # def setSceneTerminal(self):
-    #     self._sceneTerminal = self.scenePos()
 
     def sceneTerminals(self):
         return [ self.sceneTerminal() ]
-    # def sceneTerminals(self):
-    #     return self._sceneTerminals
-    # def setSceneTerminals(self):
-    #     self.setSceneTerminal()
-    #     self._sceneTerminals = [self.sceneTerminal()]

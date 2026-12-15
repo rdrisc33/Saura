@@ -1,5 +1,28 @@
 from utils import *
 
+class Point():
+    def __init__(self, x, y):
+        self.x = x 
+        self.y = y 
+
+class Rectangle(): 
+    def __init__(self, top, left, bottom, right): 
+        self.top = top 
+        self.left = left 
+        self.bottom = bottom 
+        self.right = right
+
+    def width(self):
+        return self.right - self.left 
+    def height(self):
+        return self.bottom - self.top # b/c positive y is screen downwards 
+    
+
+
+        
+
+    def center(self):
+        return 
 class Circle():
     def __init__(self, center, radius):
         # print('CENTER:', type(center), center)

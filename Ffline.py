@@ -1,6 +1,5 @@
 from utils import * 
 from Trace import Trace 
-from Net import Net 
 
 class Ffline: # ToDo rename FfTrace. This class has width & connectivity
     """
@@ -72,22 +71,24 @@ class Ffline: # ToDo rename FfTrace. This class has width & connectivity
         return connections 
 
     def clearanceIntrusions(self):
+        """Returns a 2-tuple (legal:list, illegal:list). legal/illegal hold the legal/illegal clearance intrusions for this ffline's traceA and traceB"""
         illegals = [] 
         legals = []
         tracing = self.toTracing()
         for trace in tracing:
             legal, illegal = trace.clearanceIntrusions()
+            
             legals.extend(legal)
             illegals.extend(illegal)
         return legals, illegals
 
-    def illegalClearanceIntrusions(self):
-        illegals = []
-        tracing = self.toTracing() 
-        for trace in tracing:
-            illegal = trace.illegalClearanceIntrusions()
-            illegals.extend(illegal)
-        return illegals
+    # def illegalClearanceIntrusions(self):
+    #     illegals = []
+    #     tracing = self.toTracing() 
+    #     for trace in tracing:
+    #         illegal = trace.illegalClearanceIntrusions()
+    #         illegals.extend(illegal)
+    #     return illegals
 
     def connectionsRecursive(self):
         pass
@@ -110,8 +111,12 @@ class Ffline: # ToDo rename FfTrace. This class has width & connectivity
     
     def net(self):
         return self._net 
+    
     def setNet(self, net):
         self._net = net
+        self._traceA.setNet(net)
+        # self._traceB.setNet(net)
+        
         
     def dx(self):
         return self._dx
@@ -134,15 +139,15 @@ class Ffline: # ToDo rename FfTrace. This class has width & connectivity
         if math.sqrt(self.dx()**2 + self.dy()**2) < self.startAngleThreshold(): # if we are within threshold, assign startAngle
             return True 
 
-    def octant(self):
-        return self._octant 
-    def setOctant(self , octant):
-        self._octant = octant
+    # def octant(self):
+    #     return self._octant 
+    # def setOctant(self , octant):
+    #     self._octant = octant
         
     def startAngle(self):
         return self._startAngle 
-    def setStartAngle(self): 
-        self._startAngle = self.snapAngle(self.theta())
+    def setStartAngle(self, startAngle): 
+        self._startAngle = startAngle
         
     def startAngleThreshold(self):
         return self._startAngleThreshold 
@@ -172,27 +177,33 @@ class Ffline: # ToDo rename FfTrace. This class has width & connectivity
         self.setTheta()
 
         if self.withinThreshold(): 
-            # print('WITHIN THRESHOLD')
-            self.setStartAngle()
+            print('WITHIN THRESHOLD')
+            self.setStartAngle(self.snapAngle(self.theta()))
 
         self._lineA.setP1(self.here)
         self._lineA.setP2(self.there) # This is gonna be overwritten; just need to ensure line is not null
 
         if (self.startAngle() + (math.pi/4) < self.theta() ) or  (self.startAngle() - (math.pi/4) > self.theta()):  # implement a sort of 'angle locking' thing that lets user draw traces more comfortably; we only want to change the start angle of our trace if its move 45degrees past current startangle 
-            self.setStartAngle()
+            self.setStartAngle(self.snapAngle(self.theta()))
 
         self.drawTraces()
-        # legal, illegal = self.clearanceIntrusions()# Try snap to legal intrusions, go around illegal intrusions
-        if self.illegalClearanceIntrusions(): 
+        print('TRACEA/B NET:', self._traceA.net(), self._traceB.net())
+        legals, illegals = self.clearanceIntrusions()# Try snap to legal intrusions, go around illegal intrusions
+        # Say both traces of 0 length: clearanceIntrusions should use equivalent of a circle for intrusion testing.
+        
+        if illegals: 
             self.altAttempt()
-            # legal, illegal = self.clearanceIntrusions()# Try snap to legal intrusions, go around illegal intrusions
-            if self.illegalClearanceIntrusions(): 
+            legals, illegals = self.clearanceIntrusions()# Try snap to legal intrusions, go around illegal intrusions
+            if illegals:
+                print('FFLINE IS OBSTRUCTED: ILLEGALS:', len(illegals), illegals)
+                for illegal in illegals: 
+                    illegal.setPen(QPen(Qt.black, 0))
                 return False 
 
         return True 
     
     def drawTraces(self):
-
+        """Draw one or two traces as needed, self._traceA and/or self._traceB, at angles of multiples of 45 degrees. Robust: Works just fine if one or both traces are of 0-length """
         # print('STARTANGLE:', self.startAngle())
         # print('SELF.HERE == LINEA.P1():', self.here == self._lineA.p1())
         self._lineA.setAngle(self.startAngle()*180/math.pi)
@@ -212,24 +223,25 @@ class Ffline: # ToDo rename FfTrace. This class has width & connectivity
         self._traceB.setLine(self._lineB)
         # print('TRACEA.BR():', self._traceA.boundingRect())
 
-    def shorts(self):
-        """Returns a list of items which short-circuit with this ffline. 
-        """
-        return list(set(self._traceA.shorts().extend(self._traceB.shorts()))) # Gather shorts of both traceA and B, cast to set to remove any redundancies. 
+    # def shorts(self):
+    #     """Returns a list of items which short-circuit with this ffline. 
+    #     """
+    #     return list(set(self._traceA.shorts().extend(self._traceB.shorts()))) # Gather shorts of both traceA and B, cast to set to remove any redundancies. 
 
         
     def netCollision(self):
         pass
         
     def altAttempt(self): # Change the start angle and try again
+        print('ALT ATTEMPT')
         pi = math.pi
         
         if self.theta() < self.startAngle() : 
             # self.setStartAngle( Ffline.getStartAngle(self.theta() - pi/4 ) ) 
-            self.setStartAngle( Ffline.snapAngle(self.theta() - pi/4 ))
+            self.setStartAngle( self.snapAngle(self.theta() - pi/4 ))
         elif self.theta() > self.startAngle(): 
             # self.setStartAngle( Ffline.getStartAngle(self.theta() + pi/4 ) )
-            self.setStartAngle( Ffline.snapAngle(self.theta() + pi/4 ))
+            self.setStartAngle( self.snapAngle(self.theta() + pi/4 ))
         # Note that if self.theta == self.startAngle, the fflines only viable startAngle is startAngle_degreess current value, & startAngle will NOT change, will get tested again, and again be found to collide-- no compute hit bc so rarely happens 
         
     def finalize(self): # remove null traces if present

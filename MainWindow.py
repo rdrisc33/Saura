@@ -201,56 +201,55 @@ class MainWindow(QMainWindow):
         print()
         print(f'TRACING LAID ON NET {net}')
 
-# propagations is wrong, did away with xYLayer
-    def propagations(self, xYLayer, net): # xYLayer is a 3-tuple (x,y,layer). pos already taken to refer to 2-tuple|QPointF(x,y)
-        startxYLayer = xYLayer
+    # def propagations(self, xYLayer, net): # xYLayer is a 3-tuple (x,y,layer). pos already taken to refer to 2-tuple|QPointF(x,y)
+    #     startxYLayer = xYLayer
 
-        xYLayerQueue = [xYLayer]
-        visitedItems = set()
-        visitedxYLayers = set()
-        propagatedItems=  set()
-        while xYLayerQueue: 
-            xYLayer = xYLayerQueue.pop(0)
-            visitedxYLayers.add(xYLayer)
-            for hitItem in self.queryRtrees(xYLayer):
-                if hitItem in visitedItems: continue 
-                visitedItems.add(hitItem)
-                # item = hitItem):
-                for hitItem2 in self.queryRtrees(item=hitItem, layer=xYLayer[2]):
-                    if hitItem2 in visitedItems: continue 
-                    elif hitItem2 == hitItem: continue 
-                    if hitItem2.connectsTo(hitItem): # Note .connectsToItem() has no layer checking; structure of .propagations() is such that we already know hitItem & hitItem2 are on the same layer 
-                        propagatedItems.add(hitItem)
-                        propagatedItems.add(hitItem2)
-                        for layer in hitItem2.copperLayers():
-                            for terminal in hitItem2.sceneTerminals():
-                                xYLayer = (*terminal.toTuple(), layer)
-                                if (xYLayer not in visitedxYLayers) and (xYLayer not in xYLayerQueue): 
-                                    xYLayerQueue.append( xYLayer )
+    #     xYLayerQueue = [xYLayer]
+    #     visitedItems = set()
+    #     visitedxYLayers = set()
+    #     propagatedItems=  set()
+    #     while xYLayerQueue: 
+    #         xYLayer = xYLayerQueue.pop(0)
+    #         visitedxYLayers.add(xYLayer)
+    #         for hitItem in self.queryRtrees(xYLayer):
+    #             if hitItem in visitedItems: continue 
+    #             visitedItems.add(hitItem)
+    #             # item = hitItem):
+    #             for hitItem2 in self.queryRtrees(item=hitItem, layer=xYLayer[2]):
+    #                 if hitItem2 in visitedItems: continue 
+    #                 elif hitItem2 == hitItem: continue 
+    #                 if hitItem2.connectsTo(hitItem): # Note .connectsToItem() has no layer checking; structure of .propagations() is such that we already know hitItem & hitItem2 are on the same layer 
+    #                     propagatedItems.add(hitItem)
+    #                     propagatedItems.add(hitItem2)
+    #                     for layer in hitItem2.copperLayers():
+    #                         for terminal in hitItem2.sceneTerminals():
+    #                             xYLayer = (*terminal.toTuple(), layer)
+    #                             if (xYLayer not in visitedxYLayers) and (xYLayer not in xYLayerQueue): 
+    #                                 xYLayerQueue.append( xYLayer )
                                     
-                # if not isinstance(hitItem ,FootprintItem):
-                #     if hitItem.net() != None and  hitItem.net() != net: 
-                #         raise ValueError(f'HITITEM.NET(): {hitItem.net()} AND TRACE NET: {net} DO NOT MATCH')
-                #     hitItem.setNet(net) # Set net on every BoardItem, (but not here-- done before) so that brdScene knows net info w/o relying on MW.nets, which it cannot ez access.  
-        print(f'xYLayer {startxYLayer} PROPAGATED TO { len(visitedxYLayers) } POINTS:', list(visitedxYLayers)) 
-        return list(visitedxYLayers) , propagatedItems
+    #             # if not isinstance(hitItem ,FootprintItem):
+    #             #     if hitItem.net() != None and  hitItem.net() != net: 
+    #             #         raise ValueError(f'HITITEM.NET(): {hitItem.net()} AND TRACE NET: {net} DO NOT MATCH')
+    #             #     hitItem.setNet(net) # Set net on every BoardItem, (but not here-- done before) so that brdScene knows net info w/o relying on MW.nets, which it cannot ez access.  
+    #     print(f'xYLayer {startxYLayer} PROPAGATED TO { len(visitedxYLayers) } POINTS:', list(visitedxYLayers)) 
+    #     return list(visitedxYLayers) , propagatedItems
         
-    def queryRtrees(self, xYLayer=None , item=None, bounds=None, layer=None ): 
-        """Query rtree for either pos, item&layer, or bounds&layer.
-        pos: 3-tuple (x,y,layer) 
-        item: a PadTraceViaZone item
-        bounds: 4-tuple 
-        layer: str representing which rtree layer to query
-        """
-        if xYLayer: 
-            x, y, layer = xYLayer
-            bounds = ( x, y , x , y )
-        elif item: 
-            bounds = item.sceneBounds()
+    # def queryRtrees(self, xYLayer=None , item=None, bounds=None, layer=None ): 
+    #     """Query rtree for either pos, item&layer, or bounds&layer.
+    #     pos: 3-tuple (x,y,layer) 
+    #     item: a PadTraceViaZone item
+    #     bounds: 4-tuple 
+    #     layer: str representing which rtree layer to query
+    #     """
+    #     if xYLayer: 
+    #         x, y, layer = xYLayer
+    #         bounds = ( x, y , x , y )
+    #     elif item: 
+    #         bounds = item.sceneBounds()
             
-        hitIds = self.board.scene().rtrees[layer].intersection(bounds)
-        hitItems = [self.board.scene().ids[id] for id in hitIds]
-        return hitItems 
+    #     hitIds = self.board.scene().rtrees[layer].intersection(bounds)
+    #     hitItems = [self.board.scene().ids[id] for id in hitIds]
+    #     return hitItems 
         
     def updateRatsnest(self, net, verbose=False): # Modified Kruskal Minimum Spanning Tree https://www.w3schools.com/dsa/dsa_algo_mst_kruskal.php  https://en.wikipedia.org/wiki/Kruskal's_algorithm#Pseudocode. Note uses indices of vertices as ordered in G, rather than vertices.
         if verbose: 
@@ -267,11 +266,11 @@ class MainWindow(QMainWindow):
         flat = [] 
         for subgraph in G: 
             for pos in subgraph: 
-                flat.append(pos[0:2]) # Flat doesn't have layer part
+                flat.append([pos.x(), pos.y()]) # Flat doesn't have nested part. Also, b/c scipy, cant use Qpoint, use (x,y)
 
         if verbose: 
             print('FLAT:', flat)
-        self.addRatsnestToScene(G , flat, net)
+        self.addRatsnestToScene(G , flat, net, verbose)
         
     def ratsnestGraph(self, net, verbose = False):
         G = [] # ratsnest lines arent wanted between connected items. Collect vertices of connected items in G
@@ -290,29 +289,36 @@ class MainWindow(QMainWindow):
             print('PADS:', len(pads), pads)
         if not pads: 
             return []
-        # padTerminals = {pad.sceneTerminals(net) for pad in pads}         # padTerminals = [ [0,0, 'F.Cu'] , [2,0,'] , [3,0] , [0,2] ] 
-        padTerminals = []
-        for pad in pads :
-            pad.setSceneTerminal()
-            for layer in pad.layers(): 
-                if layer in Utils.copperLayers: 
-                    padTerminals.append( (*pad.sceneTerminal().toTuple() , layer) ) # xYLayer form
-
-        if verbose: 
-            print('PADTERMINALS:', len(padTerminals), padTerminals) 
-        # padTerminals: 2 [[(-0.9271, 0.0, 'F.Cu'), (-0.9271, 0.0, 'F.Paste'), (-0.9271, 0.0, 'F.Mask')], [(0.9271, 0.0, 'F.Cu'), (0.9271, 0.0, 'F.Paste'), (0.9271, 0.0, 'F.Mask')]]
-
-        # G = set(padTerminals) NO SETS bc cannot iterate over sets 
-         # padTerminals is a precursor G, includes pad terminals, but G requires terminals of any connected pads/traces/zones as well # copy padTerminals with set() as they belong in G
-        # for pos in padTerminals :
         
-        while padTerminals: 
-            pos = padTerminals.pop(0)
+
+
+        for pad in pads: 
+            pos = pad.sceneTerminal()
+            print('G:', G)
+            if any( pos in subgraph for subgraph in G):
+                continue 
+            G.append(pad.propagations())
+
+
+
+        # padTerminals = []
+        # for pad in pads :
+        #     pad.setSceneTerminal()
+        #     for layer in pad.layers(): 
+        #         if layer in Utils.copperLayers: 
+        #             padTerminals.append( (*pad.sceneTerminal().toTuple() , layer) ) # xYLayer form.          # padTerminals is a precursor G, includes pad terminals, but G requires terminals of any connected pads/traces/zones as well 
+
+
+        # if verbose: 
+        #     print('PADTERMINALS:', len(padTerminals), padTerminals) 
+
+        # while padTerminals: 
+        #     pos = padTerminals.pop(0)
             
-            if any(pos in subgraph for subgraph in G):
-                continue
-            propagations = self.propagations(pos, net)[0]
-            G.append(propagations) #  Accumulate all pad, trace, via, and zone terminals connected to pads. L8r, G used to disallow ratsnest lines intra-subgraph. Bc connected items dont get a ratsnest line.
+        #     if any(pos in subgraph for subgraph in G):
+        #         continue
+        #     propagations = self.propagations(pos, net)[0]
+        #     G.append(propagations) #  Accumulate all pad, trace, via, and zone terminals connected to pads. L8r, G used to disallow ratsnest lines intra-subgraph. Bc connected items dont get a ratsnest line.
 
         return G
 
@@ -337,10 +343,11 @@ class MainWindow(QMainWindow):
         def findSubgraph(index, G): # find the subgraph of G of the pos represented by index 
             pos  = flat[index] 
             for subgraph in G: 
-                for xYLayer in subgraph: 
-                    XY = xYLayer[0:2]  # Look at XY not xYLayer
-                    if XY == pos:
+                for otherPos in subgraph: 
+                    if pos == otherPos:
                         return subgraph
+# Q: What is the name for datastructure of nested lists, where indices are tracked as if flat? 
+
             
         def findSet(index, subsets):
             for subset in subsets: 
@@ -366,14 +373,13 @@ class MainWindow(QMainWindow):
             print('SUBSETS:', subsets)
 
         # Generate edges 
-        coo = coo_array(squareform(pdist(flat)))
-        # print(coo)
-        edges = list(zip(coo.row, coo.col, coo.data)) 
+        coo = coo_array(squareform(pdist(flat))) # pdist as in pairwise distance from scipy. squareform as in square form of matrix from scipy. Coo as in 'coordinate' also scipy. 
+        edges = list(zip(coo.row, coo.col, coo.data)) # This zip -> [ [rowIdx, colIdx, distance], ... ]
         for edge in edges:  # Remove redundant edges 
             u, v, dist = edge 
             if (v,u,dist) in edges: 
                 edges.remove((v,u,dist))
-        edges = sorted(edges, key= lambda x: x[2])
+        edges = sorted(edges, key= lambda x: x[2]) # sort edges keyed on distance 
         if verbose:
             print('EDGES:', len(edges), edges)# EDGES: 1 [(np.int32(0), np.int32(1), np.float64(1.8542000000000058))]
 
@@ -383,7 +389,6 @@ class MainWindow(QMainWindow):
             # print('uPos:', uPos) 
             # print('vPos:', vPos)
             subgraphU, subgraphV = findSubgraph(u, G), findSubgraph(v, G)
-            #Modify findSubgraph to find XY and not xYLayer
             if verbose: 
                 print('subgraphU:', subgraphU)
                 print('subgraphV:', subgraphV)
@@ -801,12 +806,12 @@ class MainWindow(QMainWindow):
                 pads = component.footprintItem().pads()
 
                 for pad in pads: 
-                    if pad.name() == pin.number():  # Then this pin and pad are linked
+                    if pad.name == pin.number():  # Then this pin and pad are linked
                         if verbose: 
                             print('PADNAME MATCHES PINNUMBER', pad, pin)
                         pad.setNet(net) # initial pad net is set in constructor, but pad nets may be overridden
                         vein['pads'].append(pad) 
-                        self.nets[net][Utils.BoardItemKinds.Pad.value].append(pad)# update nets with pads whose pad.name() matches the pin.number(). 
+                        self.nets[net][Utils.BoardItemKinds.Pad.value].append(pad)# update nets with pads whose pad.name matches the pin.number(). 
                         # veinPins/pads are linked via their padName matching their pinNumber. Based on looking at 2 kicad files.
                 # self.nets[vein['net']][Utils.BoardItemKinds.Pad.value].extend(pinPads) NO BAD fetches all pads 
 
@@ -917,8 +922,8 @@ class MainWindow(QMainWindow):
         pass
 
     def placePart(self, part, event , sourceWidget): # Place a part onto the board's & schematic's respective scenes ( the board gets a footprint, the schematic gets a symbol ) # Source_widget: a number, representing where this signal came in from, either the board, or schematic.
-        print()
-        print('placePart')
+        # print()
+        # print('placePart')
         # print('SOURCE_WIDGET:', sourceWidget)
         # print()
         
@@ -931,7 +936,7 @@ class MainWindow(QMainWindow):
         component = Component.fromPart(part, referenceNumber)
         
         self.components[referenceDesignator][referenceNumber] = component # Track the component
-        print('ADDED COMPONENT:' , self.components) # Looks good...
+        print('ADDED COMPONENT:' , self.components)
         
         
         if sourceWidget == MyWidgets.Schematic.value:

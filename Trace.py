@@ -10,14 +10,15 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
         self._traceWidth = traceWidth
         # self._clearance = clearance
         super().__init__( clearance, layers, parent=parent, *args, **kwargs)
+        # self._clearanceShape = QGraphicsLineItem( *args,parent=self, **kwargs) 
+        # self._clearanceShape.setPen(QPen(QColor(Qt.black), traceWidth + clearance, c = Qt.PenCapStyle.RoundCap))
         self._net = net
 
-        self.setAcceptHoverEvents(True)
         self.setLayers(layers)
-        self.setTraceWidth(traceWidth)
+        self.setTraceWidth(traceWidth) # Important to set this with its setter b/c other things change when we change traceWidth
         self.setColor(Utils.layerColors[layers[0]])
-        # self.setPen(QPen(self.pen().color() , self.pen().width() , c = Qt.PenCapStyle.RoundCap)) # Set a round pen cap
-        
+        self.setPen(QPen(self.pen().color() , self.pen().width() , c = Qt.PenCapStyle.RoundCap)) # Set a round pen cap
+        # Trace does not seem to be respecting this set pen...
         self.l1Anchors = dict()
         self.l2Anchors = dict() 
         self.l1s = dict() 
@@ -55,21 +56,19 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
     
         self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable) 
 
-    # def nearestPoint
-
-    def collidesWithItem(self, item, considerClearance=True):
+    def collidesWithItem(self, item, clearance=0):
         """Returns True if this trace collides with item, else returns False."""
         print()
         print('ITEM TYPE IS:', type(item))
         # if isinstance(item, Trace):CIRCULAR IMPORTS. Use enum 
         if item.itemType() == Utils.ItemType.Via:
-            return itemCollisions.viaTraceCollision(item, self, considerClearance)
+            return itemCollisions.viaTraceCollision(item, self, clearance)
         elif item.itemType() == Utils.ItemType.Trace: 
-            return itemCollisions.viaTraceCollision(item, self, considerClearance)
+            return itemCollisions.traceTraceCollision(item, self, clearance)
         elif item.itemType() == Utils.ItemType.Pad:
-            return itemCollisions.tracePadCollision(self, item, considerClearance)
+            return itemCollisions.tracePadCollision(self, item, clearance)
         elif item.itemType() == Utils.ItemType.Zone:
-            return itemCollisions.traceZoneCollision(self, item, considerClearance)
+            return itemCollisions.traceZoneCollision(self, item, clearance)
         else: 
             print('ERR: ITEM NOT ASSOCIATED WITH ITEMTYPE')        
     
@@ -81,6 +80,38 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
         self._color = color
         self.setPen(QPen(color, self.traceWidth(), c = self.pen().capStyle()))
         self.update() # Schedules a redraw of the area covered by rect in this item. You can call this function whenever your item needs to be redrawn, such as if it changes appearance or size.
+
+    def clearanceIntrusions(self): # Copied from CI for ez debug
+        """Returns 2-tuple (legal:list, illegal:list). legal is a list of legal clearance intrusions, and illegal is a list of illegal clearance intrusions 
+        """
+        print()
+        print('TRACE.CLEARANCEINTRUSION')
+        legals = [] 
+        illegals = [] 
+        # print('TRACE.CLEARANCEBOUNDS():', self.clearanceBounds()) 
+        hitItems = self.queryRtrees()
+        print('HIT', len(hitItems), 'ITEMS')
+        for hitItem in hitItems: 
+            if hitItem == self: 
+                continue 
+            intrudes , isLegal = self.clearanceIntrusionWithItem(hitItem)
+            print('INTRUDES:', intrudes)
+            print('ISLEGAL:', isLegal)
+            if intrudes: 
+                if isLegal: 
+                    legals.append(hitItem)
+                else: 
+                    illegals.append(hitItem)
+
+        return legals, illegals
+
+
+    def setLine(self, *args, **kwargs):
+        super().setLine(args, **kwargs) # Super will handle updating bR, but I still need to update the rtree, and the clearanceBounds. Order is important. First, super updates bR. Then, remove from Rtree, then set new clearnceBounds, then add back into rtree
+        self.removeFromRtree()
+        self.setClearanceBounds()
+        self.insertIntoRtree()
+        
         
     def terminatesWithin(self, rect=None, sceneBounds= None ): # Returns first terminal found within rect|bounds. Returns false if no terminals within rect|bounds. All in scenecoordinates. 
         
@@ -148,7 +179,7 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
         self.prepareGeometryChange() 
         self._traceWidth = traceWidth
         self.setPen(QPen(self.pen().color() , traceWidth, c = Qt.PenCapStyle.RoundCap))
-        self.setBufferDistance(self._traceWidth)
+        self.setBufferDistance(self._traceWidth) 
     
     def p1SceneBounds(self):
         x1,y1= self.mapToScene(self.line().p1()).toTuple() # Think this equivalent to below 
@@ -407,7 +438,7 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
                  
     def mouseReleaseEvent(self, event):
         print('TRACE.RELEASEEVENT')
-        super().mouseReleaseEvent(event) # call MyGraphicsObject.mRE to remove the trace, the trace we clicked on, self,  from the rtree, then put it BACK in the rtree, with its new position... which is useless... because we next .removeItem(self.t0)... but 
+        super().mouseReleaseEvent(event) # call CI.mRE to remove the trace, the trace we clicked on, self,  from the rtree, then put it BACK in the rtree, with its new position... which is useless... because we next .removeItem(self.t0)... but 
         
 # add TraceItems to scene, if we were adjusting a trace, based on li123.
         if (self.l1 is not None) and (not self.l1.isNull()):

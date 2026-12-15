@@ -19,7 +19,7 @@ class BoardSeeker(QGraphicsEllipseItem): # The seeker is a tranform-ignoring Ell
         
         view = self.scene().views()[0]          # Get the view
         viewTransform = view.transform()        # get the view transform 
-        print('VIEW.TRANSFORM:', viewTransform) 
+        # print('VIEW.TRANSFORM:', viewTransform) 
         
         viewScale = 1/viewTransform.m11() # extract the xScale, at m11. Inverse bc want to map from view coords, to item coords
         scaleTransform = QTransform()

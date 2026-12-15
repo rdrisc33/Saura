@@ -9,7 +9,6 @@ class ZoneItem( ConnectivityItem, QGraphicsPathItem):
         self._itemType = Utils.ItemType.Zone
         
         super().__init__(layer, *args, **kwargs)
-        self.setAcceptHoverEvents(True)
 
         self.setPen(QPen(self._color, 0))
         self.setBrush(QBrush(self._color, bs=Qt.BrushStyle.FDiagPattern))

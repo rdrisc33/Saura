@@ -22,7 +22,9 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         self._id                    = None 
         self._clearanceBounds       = None
         self._net                   = None 
-        
+
+        self.setAcceptHoverEvents(True)
+            
     def setPos(self, *args, **kwargs):
         super().setPos(*args, **kwargs) # Move to proposed position
         if self.scene():
@@ -93,8 +95,9 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         for layer in self.layers(): 
             for otherLayer in item.layers(): 
                 if layer == otherLayer: 
-                    layerMatch = True                 
-                    print('LAYERS MATCH UP')
+                    layerMatch = True             
+        # if layerMatch:
+        #     print('LAYERS MATCH UP')
         return layerMatch 
     
     def connectsWithItem(self, item):
@@ -116,13 +119,13 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
             return connects, isLegal
         
 # Check if any terminals are equal 
-        print('SELF.SCENETERMINALS:', self.sceneTerminals())
-        print('ITEM.SCENETERMINALS:', item.sceneTerminals())
-        print('ITEM IS SELF:', item is self) #This is reading as true half the time...
+        # print('SELF.SCENETERMINALS:', self.sceneTerminals())
+        # print('ITEM.SCENETERMINALS:', item.sceneTerminals())
+        # print('ITEM IS SELF:', item is self) #This is reading as true half the time...
         
         for t in self.sceneTerminals(): # Try cheap check: do terminal exact positions match 
-            # print("SELF:", self)
-            # print('SELF.SCENETERMINALS():', self.sceneTerminals())
+            print("SELF:", self)
+            print('SELF.SCENETERMINALS():', self.sceneTerminals())
             if any(t == otherTerminal for otherTerminal in item.sceneTerminals()): 
                 connects = True
                 print('TERMINALS MATCH EXACTLY')
@@ -149,7 +152,7 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
                 return connects, isLegal
             
 # Check if the shapes collide. Goes last b/c expensive
-        print('TESTING COLLISION: SELF:', self, 'ITEM:', item)
+        # print('TESTING COLLISION: SELF:', self, 'ITEM:', item)
         
         if self.collidesWithItem(item): 
             print('ITEMS COLLIDE')
@@ -160,7 +163,7 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         return connects, isLegal 
         
     def clearanceIntrusions(self): 
-        """Returns 2-tuple (legal:list, illegal:list). legal is a list of legal clearance collisions, and illegal is a list of illegal clearance collisions 
+        """Returns 2-tuple (legal:list, illegal:list). legal is a list of legal clearance intrusions, and illegal is a list of illegal clearance intrusions 
         """
         legal = [] 
         illegal = [] 
@@ -175,6 +178,8 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
                 else: 
                     illegal.append(hitItem)
 
+        return legal, illegal
+
     def clearanceIntrusionWithItem(self, item):
         """Returns a 2-tuple(intrudes:bool, isLegal:bool) where collision indicates whether self and item have a clearance collision, and legal indicates whether the clearance collision is allowed """
         # Hmm in the case where there is no intrusion, intrudes is False, and isLegal ceases to mean anything, so will just return false. 
@@ -195,86 +200,64 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
             return intrudes, isLegal
 
 # Check if the shapes collide.
-        if self.collidesWithItem(item, considerClearance=True): 
+        if self.collidesWithItem(item, clearance=max(self.clearance(), item.clearance())): 
             intrudes = True
+            print()
+            print('INTRUDES')
             if self.isJoinableWith(item):
-                isLegal == True 
+                print('JOINABLE')
+                isLegal = True 
 
         return intrudes, isLegal
     
     def isJoinableWith(self, item):
         """Returns True if self is legally electrically joinable with item. Simply compares nets."""
-        if item.net() == None or self.net() == None: # Unsure if None-net checking should be done here, I think it ought to be handled before getting to this point. Keep just in case 
+        if self.net() == None or item.net() == None: # Unsure if None-net checking should be done here, I think it ought to be handled before getting to this point. Keep just in case 
             return True 
-        if item.net() == self.net(): 
+        if self.net() == item.net(): 
             return True 
         return False 
 
-    def illegalClearanceIntrusions(self):
-        """Returns a list of illegal clearance collisions 
-        """
-        illegals = [] 
-        hitItems = self.queryRtrees()
-        for hitItem in hitItems: 
-            if hitItem == self: 
-                continue 
-            # intrudes , isLegal = self.clearanceIntrusionWithItem(hitItem)
-            if self.illegalClearanceIntrusionWithItem(hitItem):
-                illegals.append(hitItem)
-        return illegals
+    # def illegalClearanceIntrusions(self):
+    #     """Returns a list of illegal clearance intrusions 
+    #     """
+    #     illegals = [] 
+    #     hitItems = self.queryRtrees()
+    #     for hitItem in hitItems: 
+    #         if hitItem == self: 
+    #             continue 
+    #         # intrudes , isLegal = self.clearanceIntrusionWithItem(hitItem)
+    #         if self.illegalClearanceIntrusionWithItem(hitItem):
+    #             illegals.append(hitItem)
+    #     return illegals
 
-    def illegalClearanceIntrusionWithItem(self, item):
-        """Returns True if there is an illegal clearance intrusion with item, else returns False. 
-        I think this saves compute(Q: ever significant?) bc can skip collision testing of items of same net
-        """
-        if not isinstance(item, ConnectivityItem):
-            return False
+    # def illegalClearanceIntrusionWithItem(self, item):
+    #     """Returns True if there is an illegal clearance intrusion with item, else returns False. 
+    #     I think this saves compute(Q: ever significant?) bc can skip collision testing of items of same net
+    #     """
+    #     if not isinstance(item, ConnectivityItem):
+    #         return False
 
-        layerMatch = False 
-        for layer in self.layers(): 
-            for otherLayer in item.layers(): 
-                if layer == otherLayer: 
-                    layerMatch = True 
+    #     layerMatch = False 
+    #     for layer in self.layers(): 
+    #         for otherLayer in item.layers(): 
+    #             if layer == otherLayer: 
+    #                 layerMatch = True 
 
-        if not layerMatch: 
-            return False 
+    #     if not layerMatch: 
+    #         return False 
 
-        if self.isJoinableWith(item):
-            return False # If they are joinable, clearance Intrusions are legal 
-    
-        if self.collidesWithItem(self, item, clearance = max(self.clearance, item.clearance())):
-            return True 
+    #     if self.isJoinableWith(item):
+    #         return False # If they are joinable, clearance Intrusions are legal 
 
-        return False 
+    #     if self.collidesWithItem( item, clearance = max(self.clearance(), item.clearance())):
+    #         return True 
+
+    #     return False 
         
 
         
-    def clearanceIntrusionWithItem(self, item):
-        """Returns a 2-tuple(intrudes:bool, isLegal:bool) where collision indicates whether self and item have a clearance collision, and legal indicates whether the clearance collision is allowed """
-        # Hmm in the case where there is no intrusion, intrudes is False, and isLegal ceases to mean anything, so will just return false. 
-        intrudes = False 
-        isLegal = False 
-        
-        if not isinstance(item, ConnectivityItem): # CI not LayersItem bc don't care if connect to Footprint--padsTracesZoneViasOtherCopperOnly
-            return intrudes, isLegal 
 
-# Ensure layers match
-        layerMatch = False
-        for layer in self.layers(): 
-            for otherLayer in item.layers(): 
-                if layer == otherLayer: 
-                    layerMatch = True 
-
-        if not layerMatch: 
-            return intrudes, isLegal
-
-# Check if the shapes collide.
-        if self.collidesWithItem(item, considerClearance=True): 
-            intrudes = True
-            if self.isJoinableWith(item):
-                isLegal == True 
-
-        return intrudes, isLegal
 
 
 # Some verbiage: The following words have specific meaning in Saura:      
@@ -330,17 +313,17 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
                     self.setPos(self._previousPos)
             
                 
-    def mouseReleaseEvent(self, event): # NOTE Something about this function causes kernel crash upon completing laying of trace.
+    def mouseReleaseEvent(self, event):
         print('CONNECTIVITYITEM.MRE')
-        legal, illegal = self.connectionsRecursive() # No crash
+        # This base implementation of CI.mRE occurs after you grab&move a viaPadZone. Trace has a special mme and mre. (?)
+        legal, illegal = self.connectionsRecursive() 
         if illegal: 
             print('PROBLEM: WE ARE NOT SUPPOSED TO BE ABLE TO MOVE ANYWHERE ILLEGAL YET WE DID')
-            # raise ValueError('WE ARE NOT SUPPOSED TO BE ABLE TO MOVE ANYWHERE ILLEGAL YET WE DID')# RAISE CRASHES KERNEL!!!
         else: 
             nets = set( [self.net()] )
             for connection in legal: 
                 nets.add(connection.net())
-
+            print('NETS:', len(nets), nets)
 
             if None in nets: # Then we have a chance to resolve the None net(s)
                 nonNoneNets = [ net for net in nets if net is not None ]
@@ -350,10 +333,10 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
                     for connection in legal: 
                         if connection.net() == None: 
                             connection.setNet(nonNoneNets[0]) 
-                            # We had to iterate over legal twice. The first time to look at all the nets in legal, so we could see if any were None, and there was another net that the None net could resolve to. Then a second time, to reassign the None net to a nonNone net. 
-                # else: 
-                #     raise ValueError('len(nonNoneNets) is expected to be 1 here but is > 1')
-                print('PROBLEM: len(nonNoneNets) is expected to be 1 here but is > 1')
+                    
+                else:
+                    print('PROBLEM: len(nonNoneNets) is expected to be 1 here but is > 1')
+# We had to iterate over legal twice. The first time to look at all the nets in legal, so we could see if any were None, and there was another net that the None net could resolve to. Then a second time, to reassign the None net to a nonNone net. 
                 
         super().mouseReleaseEvent(event) 
         
@@ -373,9 +356,25 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
 
 
     def net(self):
-        return self._net     
-    def setNet(self, net):
-        self._net = net 
+        return self._net  
+       
+    def setNet(self, net): # Note that we would want to check all recursive connections and verify they are all None before also changing their nets, else throw an error 
+        legals, illegals = self.getConnectionsRecursive()
+        connections = [] # assemble all connections into one list 
+        connections.extend(legals)
+        connections.extend(illegals)
+        
+        nets = []
+        nets.extend([connection.net() for connection in connections ])
+        resolved = self.resolveNets(nets) 
+        if not ( (resolved == None) or (resolved == net) ): # if the nets don't resolve into None, or what we're trying to set to, problem.
+            print()
+            print('PROBLEM: TRYING TO SET A NET WHICH WILL CAUSE NET CONFLICTS')
+            return 
+        
+        self._net = net # If no detected net conflicts, time to set the net (of all items)
+        for item in connections: 
+            item.setNet(net)
 
     def nearestTerminal(self, point): # Returns nearest terminal to point, point is in scene coordinates. If two or more terminals are equidistant to point, will return just one of these terminals
         if len(self.sceneTerminals()) ==1: 
@@ -436,10 +435,10 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
     def clearance(self):
         return self._clearance
 
-    def layers(self):
-        return self._layers
-    def setLayers(self, layers):
-        self._layers = layers
+    # def layers(self):
+    #     return self._layers
+    # def setLayers(self, layers):
+    #     self._layers = layers
         
     def copperLayers(self):
         return [layer for layer in self.layers() if layer in Utils.copperLayers]

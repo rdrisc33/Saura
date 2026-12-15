@@ -58,10 +58,10 @@ class FootprintItem(Reference, QGraphicsItem):
 
         self.setNets()
         
-        self._nameItem = QGraphicsSimpleTextItem("", self)
-        # self._nameItem = LayersSimpleTextItem(self.layer(), "", self)
-        self._nameItem.setFont(self.font)
-        self._nameItem.setZValue(20)
+        self.nameItem = QGraphicsSimpleTextItem("", self)
+        # self.nameItem = LayersSimpleTextItem(self.layer(), "", self)
+        self.nameItem.setFont(self.font)
+        self.nameItem.setZValue(20)
         self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemIsMovable | QGraphicsItem.ItemIsSelectable)
         # print('FOOTPRINTITEM CREATED') 
         # print('FOOTPRINTITEM.COPPERITEMS:', self.copperItems()) # {'F.Cu': [<FootprintItem.PadItem(0x21be98e6b00, parent=0x21be98e6a00, pos=0,0) at 0x0000021BE7617FC0>, <FootprintItem.PadItem(0x21be98e7400, parent=0x21be98e76c0, pos=0,0) at 0x0000021BE8493D00>], 'F.Paste': [<FootprintItem.PadItem(0x21be98e7740, parent=0x21be98e6a00, pos=0,0) at 0x0000021BE8493800>, <FootprintItem.PadItem(0x21be98e7440, parent=0x21be98e76c0, pos=0,0) at 0x0000021BE8493FC0>], 'F.Mask': [<FootprintItem.PadItem(0x21be98e7380, parent=0x21be98e6a00, pos=0,0) at 0x0000021BE8493A40>, <FootprintItem.PadItem(0x21be98e7b80, parent=0x21be98e76c0, pos=0,0) at 0x0000021BE84A0200>]})
@@ -81,9 +81,9 @@ class FootprintItem(Reference, QGraphicsItem):
             if not isinstance( child, ConnectivityItem):
                 continue 
             child.updateRtree()
-            child.setSceneBounds()
-            child.setSceneStroker()
-            child.setSceneTerminals()
+            # child.setSceneBounds()
+            # child.setSceneStroker()
+            # child.setSceneTerminals()
 
         # When footprint moves, need to update ratsnest. How do I run MainWindow.updateRatsnest from here? A: signals and slots. As QObjects have sig/slots, and QGraphicsItems are not Qobjects, we would need to subclass QObject to use signals/slots... (Ended up emitting signal if scene.mouseGrabber is FootprintItem)
         # self.moved.emit()
@@ -275,9 +275,9 @@ class FootprintItem(Reference, QGraphicsItem):
     def drawGraphics(self):
         
         root = etree.parse(self.file()).getroot() # lxml.parse returns an Elementroot as opposed to an Element. Use ET.getroot() to get the root elem.
-        self._name = root.attrib.get('name')
-        # if self._name: 
-        #     self._nameItem.setText(self._name)
+        self.name = root.attrib.get('name')
+        # if self.name: 
+        #     self.nameItem.setText(self.name)
             
         # pad_elems = root.findall('pad')                            #
         line_elems = root.findall('line')                            #
@@ -297,13 +297,13 @@ class FootprintItem(Reference, QGraphicsItem):
         for pad_elem in root.findall('pad') : 
             # print('PAD_ELEM:', pad_elem)
             # p = PadItem(pad_elem, self) 
-            pad = Pad(pad_elem, self)
+            pad = Pad.fromElem(pad_elem, self) # A pad parented on self, this footprint
             # for layer in pad.layers(): 
             #     if layer in Utils.CopperLayers: # Pads also appear on the mask and silks layers, but we can ignore those as copperItems
             #         self.addCopperItem(layer, pad )
             self.pads().append(pad)# Note if p is not referenced by anything, p will be garbage collected; deallocated; deleted. When p is deallocated, its childrenItems are, too, so no more pads. To avoid this, maintain a reference to p; put p in a list
             pad.setZValue(1) 
-            net= pad.parentItem().reference() + '_' + pad.name()# Ex 'C3_1' 
+            net= pad.parentItem().reference() + '_' + pad.name# Ex 'C3_1' 
             # net.setPriority(Utils.NetPriority.Pad)
             pad.setNet(net)
         
@@ -389,7 +389,7 @@ class FootprintItem(Reference, QGraphicsItem):
                 subpath.moveTo(QPointF(*start))
                 
                 for edge in eulerian_circuit:
-                    print(edge)
+                    # print('EULERIANCCTEDGE:', edge)
                     
                     geometry = subgraph.edges[edge]['geometry']
                     geometryType = subgraph.edges[edge]['geometryType']
@@ -477,272 +477,22 @@ class FootprintItem(Reference, QGraphicsItem):
         elif self.scene().mode() == BoardSceneModes.addTraceMode:
             pass
         super().mouseDoubleClickEvent(event)
-
-    # def mousePressEvent(self, event): 
-    #     print()
-    #     print('MyFootprintItem.mousePressEvent')
-    #     self.offset = self.scenePos() - event.scenePos() 
-    #     super().mousePressEvent(event)
-
-    # def layerItems(self):
-    #     return self._layerItems
-    # def setLayerItems(self, layerItems): 
-    #     self._layerItems = layerItems  
-    # def addLayerItem(self, layerItem):
-    #     # print()
-    #     # print('LAYERITEM:', layerItem)
-    #     self.layerItems()[layerItem.layer()].append(layerItem)
-    # def removeLayerItem(self, layerItem):
-    #     self.layerItems()[layerItem.layer()].remove(layerItem)
-             
     
-        
-# Prob: debug_rect still present after release of drag : BUT gone after another double click: 
-# Relase of drag sees BoardScenemouseReleaseEvent, but not itemmouseReleaseEvent
+class Pad(ConnectivityItem, QGraphicsItem):
 
-
-# # class PadBase(QGraphicsItem):
-# class PadBase():
-        
-#     def __init__(self, elem,*args, **kwargs):#, parent): 
-#         super().__init__(*args, **kwargs)#parent)
-#         self._centroid          = None 
-        
-#         self.elem = elem          
-#         self.setPadShape(elem.get('shape').lower().strip())
-#         self.setPath(self.createPath())        
-#         self.setCentroid()
-  
-#     def nearestSceneSnap(self, pos): 
-#         return self.mapToScene(self.centroid())
-    
-#     def boundingRect(self):
-#         return self._boundingRect
-        
-#     def paint(self, painter, option, widget):
-#             pass # To Be further reimplemented 
-    
-#     def name(self):
-#         return self._name 
-#     def setName(self, name):
-#         self._name = name 
-        
-#     def nameItem(self):
-#         return self._nameItem 
-#     def setNameItem(self, nameItem):
-#         self._nameItem = nameItem
-        
-        
-#     def padShape(self):
-#         return self._padShape
-#     def setPadShape(self, padShape):
-#         self._padShape = padShape
-        
-#     def createPath(self):
-#         path = QPainterPath()
-        
-#         if (self._padShape == 'rect') or (self._padShape == 'circle'): 
-#             self.left =          float(self.elem.get('left')) 
-#             self.top =           float(self.elem.get('top')) 
-#             self.width =         float(self.elem.get('width'))
-#             self.height=         float(self.elem.get('height'))
-#             # c_x =           float(elem.get('c_x'))
-#             # c_y =           float(elem.get('c_y'))
-#             self._boundingRect = QRectF(self.left, self.top, self.width, self.height)
-#             self.setCentroid()
-
-#             # self.setupNameItem(self.left, self.top) moved
-            
-#             if self._padShape == 'rect':
-#                 path.addRect(self.left, self.top, self.width, self.height)
-#             elif self._padShape == 'circle': 
-#                 path.addEllipse(self.left, self.top, self.width, self.height)
-                
-#         elif self._padShape == 'custom': 
-#             print('CUSTOM PADS NOT YET IMPLEMENTED')
-                
-#         return path
-              
-#     def path(self):
-#         return self._path
-#     def setPath(self, path):
-#         self._path = path 
-    
-#     def shape(self):
-#         return self.path() # default imp probably does the same thing 
-        
-#     # def setupNameItem(self, left , top ): This not part of padBase; part of Pad, not PadItem
-
-#     #     self._name = self.elem.get('name') 
-#     #     if self._name: 
-#     #         self._nameItem = LayersSimpleTextItem(self.layer(), self._name, self) # _nameItem is parented on self, the container_item representing this pad 
-#     #         self._nameItem.setFont(footprint_font)
-#     #         self._nameItem.setPos(QPointF(left, top))
-#     #         self._nameItem.setZValue(2) # Stack pad_name atop the backgroundpads(z0) and topmostLayer(z1)
-#     #     # print()
-#     #     # print("POSITION:", self._nameItem.pos())
-      
-#     def pointOfInaccessibility(self):
-#         pass # Need to implement POI for freaky shaped pads. NO simply demand that origin==terminal. See shapely.polylabel. POI guarantees centroid inside shape.
-    
-#     def centroid(self):
-#         return self._centroid 
-    
-#     def setCentroid(self): # Recalculate centroid 
-#         if (self._padShape == 'rect') or (self._padShape == 'circle'): 
-#             self._centroid = QPointF( self.left + self.width/2 , self.top + self.height/2 )
-#         elif self._padShape == 'custom': 
-#             self._centroid = self.pointOfInaccessibility()
-    
-# class Pad(PadBase, ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
-
-#     def __init__(self, elem, parent): # elem: xml describing this pad. parent: the Footprint to which this pad belongs 
-
-#         layers = elem.get('layers')
-#         if layers == '': 
-#             layers = "F.Cu, F.Paste, F.Mask"
-#         layers = [layer.strip() for layer in layers.split(',')] # Convert string into list 
-            
-#         self.setLayers(layers)
-            
-#         super().__init__( elem=elem, parent=parent, layers = layers) 
-#         self.setAcceptedMouseButtons(Qt.MouseButton.NoButton) # Turn off accepted mouse buttons so that Pads cannot get mouseMoveEvents;cannot become mouse grabber; cannot 'eat up' the mouse events for the pad's footprint
-#         self._terminal          = None 
-#         self._sceneTerminal     = None 
-#         self._terminals         = None 
-#         self._sceneTerminals    = None 
-
-
-#         self.setRotation(float(elem.get('angle', 0)))
-
-       
-                    
-#         for layer in self.layers():
-#             PadItem(layer, elem, Utils.layerColors[layer], self)            # Create padItem
-# # AttributeError: 'PadItem' object has no attribute '_layer'
-
-#         self.setSceneTerminals() # Pad only has one terminal, but have the option of having it in a list, for a consistent api, with Trace, which has two terminals.
-#         self.setupNameItem()
-        
-#         # print('LAYER:', layer)
-
-
-
-#     def setupNameItem(self ):
-
-#         self._name = self.elem.get('name') 
-#         if self._name: 
-#             self._nameItem = QGraphicsSimpleTextItem( self._name, self) # _nameItem is parented on self, the container_item representing this pad 
-#             # self._nameItem = LayersSimpleTextItem(self.layers(), self._name, self) # _nameItem is parented on self, the container_item representing this pad 
-#             self._nameItem.setFont(footprint_font)
-#             self._nameItem.setPos(QPointF(self.left, self.top))
-#             self._nameItem.setZValue(2) # Stack pad_name atop the backgroundpads(z0) and topmostLayer(z1)
-#         # print()
-#         # print("POSITION:", self._nameItem.pos())
-        
-#     def sceneTerminal(self):
-#         return self._sceneTerminal
-#     def setSceneTerminal(self):# 
-#         self._sceneTerminal = self.mapToScene(self.centroid()) # (x,y layer)
-        
-#     def sceneTerminals(self):
-#         return self._sceneTerminals
-#     def setSceneTerminals(self):
-#         self.setSceneTerminal()        
-#         self._sceneTerminals = [self.sceneTerminal()]
-
-        
-#     def terminal(self):
-#         return self._terminal
-#     def terminals(self): # Via Item only has one terminal. Still, to keep the api consistent, reimplement .terminals 
-#         return self._terminals
-
-        
-#     # def boundingRect(self):
-#     #     return self._boundingRect or QRectF()
-    
-#     # def paint(self, painter, option, widget):
-#     #     painter.setPen(self.pen())
-#     #     painter.setBrush(self.brush())
-#     #     painter.drawPath(self.path())
-       
-        
-#     def brush(self):
-#         return self._brush
-#     def setBrush(self, brush):
-#         self._brush = brush
-        
-#     # def setBuffer(self, buffer_width = None ): # Returns a QPolygonF, representing the buffered shape
-#     #     # self.pad_template.shape() This would return path, of bR. No good.
-#     #     if buffer_width == None: 
-#     #         buffer_width = self.scene().traceWidth()
-#     #     stroker = QPainterPathStroker()
-#     #     stroker.setWidth(buffer_width)
-#     #     stroker.setJoinStyle(Qt.BevelJoin) 
-#     #     stroker.setCapStyle(Qt.FlatCap)
-        
-#     #     path = self.shape() # self.pad_template better be a QGraphicsPathItem to use .path()
-#     #     strokerPath = stroker.createStroke(path)
-#     #     expandedPath = path.united(strokerPath) #Unite the fillable areas of the paths into one consolidated path
-#     #     self._buffer = expandedPath.toFillPolygon() # convert to a QPolygonF. 
-
-
-
-# #MRO: padItem, CopperItem, BoardItem, PadBase, QGI, object
-# class PadItem(NonConnectivityItem, PadBase, QGraphicsItem):
-#     def __init__(self, layer, elem, color, parent):
-#         # print('PAD.MRO():', PadItem.mro())
-#         super().__init__(layer=layer,elem= elem, parent=parent)# Pad is parented on parent, a FootprintItem. # Its good to use keywords when passing args, when inheritance is at play, because you don't need to remember the order of arguments 
-#         self._terminals = []
-#         self.color = color
-#         self._net = None 
-        
-#     def paint(self, painter, option, widget):
-#         painter.setPen(Qt.NoPen)
-#         painter.setBrush(self.color)
-#         painter.drawPath(self.path())
-
-#     # def mouseMoveEvent(self, event): 
-#     #     print('PAD.MOUSEMOVEEVENT')
-#     #     super().mouseMoveEvent(event)
-        
-
-                
-
-# class PadBase():
-        
-#     def __init__(self, elem,*args, **kwargs):#, parent): 
-#         super().__init__(*args, **kwargs)#parent)
-
-        
-    # def setupNameItem(self, left , top ): This not part of padBase; part of Pad, not PadItem
-
-    #     self._name = self.elem.get('name') 
-    #     if self._name: 
-    #         self._nameItem = LayersSimpleTextItem(self.layer(), self._name, self) # _nameItem is parented on self, the container_item representing this pad 
-    #         self._nameItem.setFont(footprint_font)
-    #         self._nameItem.setPos(QPointF(left, top))
-    #         self._nameItem.setZValue(2) # Stack pad_name atop the backgroundpads(z0) and topmostLayer(z1)
-    #     # print()
-    #     # print("POSITION:", self._nameItem.pos())
-      
-    
-class Pad(ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
-
-    def __init__(self, elem, parent): # elem: xml describing this pad. parent: the Footprint to which this pad belongs 
+    # def __init__(self, elem, parent): 
+    def __init__(self, name, geometry, rotation, parent, layers, padShape='rect', clearance = Utils.padClearance):  # parent: the Footprint to which this pad belongs 
+        # shape: the QRectF or QPolygonF or QPainterPath which describes this pad's shape 
+        # padShape: needed when shape is an ellipse( circle ) to distinguish from QRectF
         self._itemType = Utils.ItemType.Pad
-        
-        layers = elem.get('layers')
-        if layers == '': 
-            layers = "F.Cu, F.Paste, F.Mask"
-        layers = [layer.strip() for layer in layers.split(',')] # Convert string into list 
+        self.name               = name 
+        self.geometry           = geometry
+        # self.setLayers(layers)
             
-        self.setLayers(layers)
-            
-        super().__init__(clearance=Utils.padClearance, layers = layers, parent = parent) 
+        super().__init__(clearance=clearance, layers = layers, parent = parent) 
         
         self.setAcceptedMouseButtons(Qt.MouseButton.NoButton) # Turn off accepted mouse buttons so that Pads cannot get mouseMoveEvents;cannot become mouse grabber; cannot 'eat up' the mouse events for the pad's footprint
-        self._terminal          = None 
+        # self._terminal          = None 
         self._sceneTerminal     = None 
         self._centroid          = None 
         self._net = None 
@@ -750,31 +500,60 @@ class Pad(ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
         self.setBrush(Qt.black)
         self.setPen(Qt.NoPen)
         
-        self.elem = elem          
         self._terminals = []
-        self.setPadShape(elem.get('shape').lower().strip())
-        self.setPath(self.createPath())        
-        self.setCentroid()
-        # self.setColor(Utils.layerColors[self.layers()[0]]) # Set color to first layer
-        
-        self.setRotation(float(elem.get('angle', 0)))
+        self.setPadShape(padShape)
+        self.createPath()    
+        self.setRotation(rotation)
 
-        self.setSceneTerminals() # Pad only has one terminal, but have the option of having it in a list, for a consistent api, with Trace, which has two terminals.
+        # self.setSceneTerminals() # Pad only has one terminal, but have the option of having it in a list, for a consistent api, with Trace, which has two terminals.
         self.setupNameItem()
         
+    @classmethod
+    def fromElem(cls, elem, parent): # elem: xml describing this pad.
+
+        layers = elem.get('layers')
+        if layers == '': 
+            layers = "F.Cu, F.Paste, F.Mask"
+        layers = [layer.strip() for layer in layers.split(',')] # Convert string into list 
+
+        rotation =      float(elem.get('angle', 0))
+        padShape =      elem.get('shape').lower().strip()
+        clearance =     elem.get('clearance', Utils.padClearance) 
+        name =          elem.get('name') # Kicad calls the pad name 'number'
+        left =          float(elem.get('left')) 
+        top =           float(elem.get('top')) 
+        width =         float(elem.get('width'))
+        height=         float(elem.get('height'))
+
+        if padShape == 'rect' or padShape == 'circle': 
+            geometry = QRectF(left, top, width, height)
+
+        else: 
+            print('PROBLEM: PADSHAPE IS:', padShape, 'BUT ONLY "rect" AND "circle" ARE SUPPORTED')
+
+
+        c = cls(name, geometry, rotation, parent, layers, padShape, clearance)
+
+        c.elem = elem 
+        return c
+    
     def propagations(self):
-        """Returns a list of positions, representing terminals connected to this pad. Propagations is used to make ratsnest. This is under Pad b/c pads are the only CI in the business of propagating."""
+        """Returns a list of positions, representing terminals recursively connected to this pad. Used to make ratsnest. This is under Pad b/c pads are the only CI in the business of propagating."""
         print()
         print('PROPAGATIONS:')
-        G = []
         propagations = self.sceneTerminals() # propagations starts off as/includes self's terminals 
         legals , illegals = self.connectionsRecursive()
-
-        for connection in legals.extend(illegals): 
-            propagations.extend(connection.terminals())
+        
+        legals.extend(illegals) # compose both legals & illegals into one list, connections 
+        connections = legals
+        
+        for connection in connections:
+            propagations.extend(connection.sceneTerminals())
             
         print('PROPAGATED TO',len(propagations), 'POSITIONS')
-        
+
+        return propagations 
+    
     def boundingRect(self):
         return self._boundingRect
 
@@ -801,13 +580,18 @@ class Pad(ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
         pass # Need to implement POI for freaky shaped pads. NO simply demand that origin==terminal. See shapely.polylabel. POI guarantees centroid inside shape.
     
     def centroid(self):
-        return self._centroid 
-    
-    def setCentroid(self): # Recalculate centroid 
         if (self._padShape == 'rect') or (self._padShape == 'circle'): 
             self._centroid = QPointF( self.left + self.width/2 , self.top + self.height/2 )
         elif self._padShape == 'custom': 
-            self._centroid = self.pointOfInaccessibility()
+            self._centroid = self.pointOfInaccessibility()    
+
+        return self._centroid
+
+    # def setCentroid(self): # Recalculate centroid 
+    #     if (self._padShape == 'rect') or (self._padShape == 'circle'): 
+    #         self._centroid = QPointF( self.left + self.width/2 , self.top + self.height/2 )
+    #     elif self._padShape == 'custom': 
+    #         self._centroid = self.pointOfInaccessibility()
             
     def nearestSceneSnap(self, pos): 
         return self.mapToScene(self.centroid())
@@ -815,15 +599,15 @@ class Pad(ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
 
 
     
-    def name(self):
-        return self._name 
-    def setName(self, name):
-        self._name = name 
+    # def name(self):
+    #     return self.name 
+    # def setName(self, name):
+    #     self.name = name 
         
-    def nameItem(self):
-        return self._nameItem 
-    def setNameItem(self, nameItem):
-        self._nameItem = nameItem
+    # def nameItem(self):
+    #     return self.nameItem 
+    # def setNameItem(self, nameItem):
+    #     self.nameItem = nameItem
         
         
     def padShape(self):
@@ -831,20 +615,20 @@ class Pad(ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
     def setPadShape(self, padShape):
         self._padShape = padShape
         
+    # def createPath(self):
+              
     def createPath(self):
+        # I can't see this function needing to be called more than one time. Is there a better paradigm for these kinds of functions; is a setter the best option"""
         path = QPainterPath()
 
         if (self._padShape == 'rect') or (self._padShape == 'circle'): 
-            self.left =          float(self.elem.get('left')) 
-            self.top =           float(self.elem.get('top')) 
-            self.width =         float(self.elem.get('width'))
-            self.height=         float(self.elem.get('height'))
-            # c_x =           float(elem.get('c_x'))
-            # c_y =           float(elem.get('c_y'))
-            self._boundingRect = QRectF(self.left, self.top, self.width, self.height)
-            self.setCentroid()
 
-            # self.setupNameItem(self.left, self.top) moved
+            rect = self.geometry
+            self._boundingRect = rect 
+            self.left = rect.left()
+            self.top = rect.top()
+            self.width = rect.width()
+            self.height = rect.height()
             
             if self._padShape == 'rect':
                 path.addRect(self.left, self.top, self.width, self.height)
@@ -854,12 +638,13 @@ class Pad(ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
         elif self._padShape == 'custom': 
             print('CUSTOM PADS NOT YET IMPLEMENTED')
                 
-        return path
-              
+        self._path = path
+
+        self._shapeItem = QGraphicsPathItem(self._path, self)
+        self._shapeItem.setPen(QPen(Qt.black, 0 ))
+        
     def path(self):
         return self._path
-    def setPath(self, path):
-        self._path = path 
     
     def shape(self):
         return self.path() # default imp probably does the same thing 
@@ -867,29 +652,23 @@ class Pad(ConnectivityItem, QGraphicsItem):# CopperItem, PadBase):
 
     def setupNameItem(self ):
 
-        self._name = self.elem.get('name') 
-        if self._name: 
-            self._nameItem = QGraphicsSimpleTextItem( self._name, self) # _nameItem is parented on self, the container_item representing this pad 
-            # self._nameItem = LayersSimpleTextItem(self.layers(), self._name, self) # _nameItem is parented on self, the container_item representing this pad 
-            self._nameItem.setFont(footprint_font)
-            self._nameItem.setPos(QPointF(self.left, self.top))
-            self._nameItem.setZValue(2) # Stack pad_name atop the backgroundpads(z0) and topmostLayer(z1)
-        # print()
-        # print("POSITION:", self._nameItem.pos())
+        if self.name: 
+            self.nameItem = QGraphicsSimpleTextItem( self.name, self) # nameItem is parented on self, the container_item representing this pad 
+            # self.nameItem = LayersSimpleTextItem(self.layers(), self.name, self) # nameItem is parented on self, the container_item representing this pad 
+            self.nameItem.setFont(footprint_font)
+            self.nameItem.setPos(QPointF(self.left, self.top))
+            self.nameItem.setZValue(2) # Stack padname atop the backgroundpads(z0) and topmostLayer(z1)
+
         
     def sceneTerminal(self):
-        return self._sceneTerminal
-    def setSceneTerminal(self):# 
-        self._sceneTerminal = self.mapToScene(self.centroid()) # (x,y layer)
+        return self.mapToScene(self.centroid())
         
     def sceneTerminals(self):
-        return self._sceneTerminals
-    def setSceneTerminals(self):
-        self.setSceneTerminal()        
-        self._sceneTerminals = [self.sceneTerminal()]
+        return [self.sceneTerminal()]
+
         
-    def terminal(self):
-        return self._terminal
-    def terminals(self): # Via Item only has one terminal. Still, to keep the api consistent, reimplement .terminals 
-        return self._terminals
+    # def terminal(self):
+    #     return self._terminal
+    # def terminals(self): # Pad Item only has one terminal. Still, to keep the api consistent, reimplement .terminals 
+    #     return [self.terminal()]
 

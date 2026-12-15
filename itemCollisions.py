@@ -5,6 +5,38 @@ import shapeCollisions
 from PySide6.QtCore import QPointF
 import numpy as np 
 
+def tracePadCollision(trace, pad, clearance):
+# Bc pads can be rotated, which necessitates tranforms, there isn't a shapeCollision for capsule Rectangle. 
+
+    
+    if pad._padShape == 'rect':
+        rect = pad.boundingRect()
+        a = pad.mapFromItem(trace, trace.p1())
+        b = pad.mapFromItem(trace, trace.p2())
+        if pad.contains(a) or pad.contains(b):
+            return True 
+        for i in range(4):
+            
+            corners= [rect.topLeft() , rect.topRight() , rect.bottomRight(), rect.bottomLeft()]
+            u = corners[i] 
+            v = corners[(i+1) % 4]
+            r = trace.traceWidth()/2
+            if Utils.segmentSegmentDistanceSquared(a, b, u, v) <= r**2:
+                return True 
+        return False 
+                
+    elif pad._padShape == 'circle': 
+        circle = Circle(pad.left(), pad.top(), pad.bottom(), pad.right())
+        capsule = Capsule(trace.p1() , trace.p2() , trace.traceWidth/2)
+        return shapeCollisions.circleCapsuleCollision(circle, capsule)
+    
+    elif pad._padShape == 'custom': 
+        print('CUSTOM PADS NOT YET IMPLEMENTED')
+        return None
+
+
+
+
 def viaContains(via, point, clearance):
     circle = Circle(via.center() , via.outerRadius() + clearance) 
     return shapeCollisions.pointInCircle(circle, point)
@@ -49,10 +81,11 @@ def traceTraceCollision(trace1, trace2, clearance):# considerClearance):
     A, B = trace1.line().p1() , trace1.line().p2() 
     C, D = trace2.line().p2() , trace2.line().p2() 
 
-    if not (trace1.CapStyle == Qt.PenCapStyle.RoundCap and trace2.CapStyle == Qt.PenCapStyle.RoundCap): # I am assuming that traces are 'capsule' shapes, aka swept circles aka minkowski sum of a disk on a line aka QGraphicsLineItem with round caps 
-        raise ValueError('TRACE CAPS ARE NOT ROUND BUT ROUND CAPS ARE THE ONLY SUPPORTED CAPSTYLE ATM.') 
+    print('CAPSTYLE:', trace1.pen().capStyle())
+    if not (trace1.pen().capStyle() == Qt.PenCapStyle.RoundCap and trace2.pen().capStyle() == Qt.PenCapStyle.RoundCap): # I am assuming that traces are 'capsule' shapes, aka swept circles aka minkowski sum of a disk on a line aka QGraphicsLineItem with round caps 
+        print('PROBLEM: TRACE CAPS ARE NOT ROUND BUT ROUND CAPS ARE THE ONLY SUPPORTED CAPSTYLE ATM.') 
 
-    return shapeCollisions.capsuleCapsuleCollision(A, B, r1, C, D, r2)
+    return shapeCollisions.capsuleCapsuleCollision(A, B, r1, C, D, r2) 
 
 # Say have trace and a via, and we move the trace closer to the via. Trace has big clearance, while via has small clearance. The trace's clearance will be violated by the via, and then the via's clearance will be violated by the trace. This is why we take the larger of the two clearances as the ultimate clearance. If one item violates the clearance of a second item, BOTH items are in an illegal state together.
 # Clearance buffers should have rounded corners . Circles and traces naturally have rounds, but a rectangle's buffer is not itself a rectangle, but a roundedRect; aka a minkowski sum of a rect+disk. Note that if a rectangle buffered to a rectangle, its sharp corners would 'overrepresent' the clearance area.

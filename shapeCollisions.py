@@ -2,6 +2,10 @@ from utils import Utils
 import math 
 from Shapes import Circle 
 # Note there is no parameter for clearance, if you wish to consider clearance, it should be baked into shapes. Collision only tests whether two shapes collide.
+
+def rectangleCapsuleCollision(rectangle, capsule):
+    pass 
+
 def pointInCircle(circle, point):
     """Returns True if point is inside circle, else returns False. On the circumference is considered inside."""
     x, y, radius = circle.xyRadius 
@@ -39,11 +43,12 @@ def circleRectCollision(circle, rect, clearance=0):
     pass 
 
 def capsuleCapsuleCollision(A, B , r1, C, D, r2, clearance=0): 
-    """Returns true if capsule1 collides with capsule2, taking into account clearnace
+    """Returns true if capsule1 collides with capsule2, taking into account clearance
     """
     distance = math.sqrt( Utils.segmentSegmentDistanceSquared(A, B, C, D) ) # Get the distance between AB and CD
     collision = distance <= r1 + r2 + clearance # If the distance between AB and CD is less than the sum of their radii, plus clearance, these traces collide
     return collision
+# This function is able to handle the edge case where one or both of the capsules' core segment is of 0 length, then the capsule is basically treated as a circle.
 
 def circleCapsuleCollision(circle, capsule, clearance=0):
     print()
