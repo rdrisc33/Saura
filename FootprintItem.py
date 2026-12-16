@@ -6,6 +6,7 @@ from ConnectivityItem import ConnectivityItem
 from Net import Net
 from NonConnectivityItem import *
 from CourtyardItem import CourtyardItem
+from ClearanceVisualizerItem import ClearanceVisualizerItem
 # from Component import Component
 
 
@@ -481,7 +482,7 @@ class FootprintItem(Reference, QGraphicsItem):
 class Pad(ConnectivityItem, QGraphicsItem):
 
     # def __init__(self, elem, parent): 
-    def __init__(self, name, geometry, rotation, parent, layers, padShape='rect', clearance = Utils.padClearance):  # parent: the Footprint to which this pad belongs 
+    def __init__(self, name, geometry, parent, layers, padShape='rect', rotation=0, clearance = Utils.padClearance):  # parent: the Footprint to which this pad belongs 
         # shape: the QRectF or QPolygonF or QPainterPath which describes this pad's shape 
         # padShape: needed when shape is an ellipse( circle ) to distinguish from QRectF
         self._itemType = Utils.ItemType.Pad
@@ -490,7 +491,6 @@ class Pad(ConnectivityItem, QGraphicsItem):
         # self.setLayers(layers)
             
         super().__init__(clearance=clearance, layers = layers, parent = parent) 
-        
         self.setAcceptedMouseButtons(Qt.MouseButton.NoButton) # Turn off accepted mouse buttons so that Pads cannot get mouseMoveEvents;cannot become mouse grabber; cannot 'eat up' the mouse events for the pad's footprint
         # self._terminal          = None 
         self._sceneTerminal     = None 
@@ -507,6 +507,7 @@ class Pad(ConnectivityItem, QGraphicsItem):
 
         # self.setSceneTerminals() # Pad only has one terminal, but have the option of having it in a list, for a consistent api, with Trace, which has two terminals.
         self.setupNameItem()
+        self._clearanceItem = ClearanceVisualizerItem(self)
         
     @classmethod
     def fromElem(cls, elem, parent): # elem: xml describing this pad.
@@ -532,7 +533,7 @@ class Pad(ConnectivityItem, QGraphicsItem):
             print('PROBLEM: PADSHAPE IS:', padShape, 'BUT ONLY "rect" AND "circle" ARE SUPPORTED')
 
 
-        c = cls(name, geometry, rotation, parent, layers, padShape, clearance)
+        c = cls(name, geometry, parent, layers, padShape, rotation, clearance)
 
         c.elem = elem 
         return c
@@ -640,8 +641,8 @@ class Pad(ConnectivityItem, QGraphicsItem):
                 
         self._path = path
 
-        self._shapeItem = QGraphicsPathItem(self._path, self)
-        self._shapeItem.setPen(QPen(Qt.black, 0 ))
+        # self._shapeItem = QGraphicsPathItem(self._path, self)
+        # self._shapeItem.setPen(QPen(Qt.black, 0 ))
         
     def path(self):
         return self._path
@@ -666,6 +667,9 @@ class Pad(ConnectivityItem, QGraphicsItem):
     def sceneTerminals(self):
         return [self.sceneTerminal()]
 
+
+    def nearestSnap(self, pos): # Via only has one snap; center. But since TraceItem has two snaps, all items need this method to maintain consistent API.
+        return self.centroid() # which should be scenePos, unless pad is freaky shape
         
     # def terminal(self):
     #     return self._terminal

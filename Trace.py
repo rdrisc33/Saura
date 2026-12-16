@@ -10,14 +10,21 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
         self._traceWidth = traceWidth
         # self._clearance = clearance
         super().__init__( clearance, layers, parent=parent, *args, **kwargs)
-        # self._clearanceShape = QGraphicsLineItem( *args,parent=self, **kwargs) 
-        # self._clearanceShape.setPen(QPen(QColor(Qt.black), traceWidth + clearance, c = Qt.PenCapStyle.RoundCap))
         self._net = net
 
         self.setLayers(layers)
         self.setTraceWidth(traceWidth) # Important to set this with its setter b/c other things change when we change traceWidth
         self.setColor(Utils.layerColors[layers[0]])
         self.setPen(QPen(self.pen().color() , self.pen().width() , c = Qt.PenCapStyle.RoundCap)) # Set a round pen cap
+
+        print()
+        print(self.pen().color().lighter())
+        print()
+        self._clearanceItem = QGraphicsLineItem( *args, parent=self, **kwargs) # 
+        self._clearanceItem.setPen(QPen(self.color().lighter(180) , traceWidth + 2*clearance , c = Qt.PenCapStyle.RoundCap))
+        # self._clearanceItem.setBrush()
+        self._clearanceItem.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent) # By default, child items are drawn on top of parent items, however, we would like the clearance item to be in the background
+        
         # Trace does not seem to be respecting this set pen...
         self.l1Anchors = dict()
         self.l2Anchors = dict() 
@@ -75,7 +82,9 @@ class Trace(ConnectivityItem, QGraphicsLineItem):
     def octagonalBuffer(self, bufferDistance):
         pass
          
-        
+
+    def color(self):
+        return self._color
     def setColor(self, color): 
         self._color = color
         self.setPen(QPen(color, self.traceWidth(), c = self.pen().capStyle()))
