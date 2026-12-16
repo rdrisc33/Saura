@@ -13,15 +13,15 @@ class LayersItem(): # Includes TraceViaZonePadConnectivity(RectEllipseEtc)ItemsN
         # self.setFlags(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges) setting this flag in LayersItem has no effect, I think bc QGI comes after in MRO
         self._net                   = None 
         self._layers                = None 
-        self._connectedNets         = []
+        # self._connectedNets         = []
         # print('LAYERS:', layers)
-        self._terminals             = None 
-        self._nonNoneNets           = None 
+        # self._terminals             = None 
+        # self._nonNoneNets           = None 
         self._sceneTerminal         = None      # 3-Tuple (scenePosX,scenePosY,layer) 
         self._sceneTerminals        = None      # self.terminals are point(s) on a pad, via, which are connectable. Ex TraceItem self.terminals are p1,p1. Via self.terminals are center aka origin, pad self.terminals are pad origin(NOT necessarily pad centroid, think solder bridge pads), and Footprint self.terminals are pads/vias contained in the footprint
         self._stroker                = None      # QGraphicsPolygonItem representing item's shape, buffered by (mostLikely) scene.tracewidth
         self._sceneStroker           = None      # A QPolygonF(?) representing item's shape, buffered by .bufferDistance(), in scene coordinates 
-        self._bounds                = None      # A 4-tuple(left top right bottom). unbuffered. used by ... ?
+        # self._bounds                = None      # A 4-tuple(left top right bottom). unbuffered. used by ... ?
         self._sceneBounds           = None      # A 4-tuple(left top right bottom), buffered by .bufferDistance(). Used in the rtree
         # self._bufferedBounds        = None    This never used. Only sceneBufferedBounds is used, in rtree  # A 4-tuple(left top right bottom) buffered by .bufferDistance(). local coordinates 
         self._sceneBufferedBounds   = None      # ._bufferedBounds in scene coordinates
@@ -63,6 +63,8 @@ class LayersItem(): # Includes TraceViaZonePadConnectivity(RectEllipseEtc)ItemsN
     def setLayers(self, layers):
         self._layers = layers 
 
+    # def currentlyShowingLayer(self): # atm I jjust grab current color 
+    #     return self._currentlyShowingLayer
     def color(self):
         return self._color
     def setColor(self, color):
@@ -70,6 +72,7 @@ class LayersItem(): # Includes TraceViaZonePadConnectivity(RectEllipseEtc)ItemsN
         self.update()
         # Reimplement in subclasses to do more; trace needs to setPen; pad & zone need to setBrush; via needs to (?)        
         
+
     # def mouseMoveEvent(self, event): 
     #     if (event.buttons() & Qt.MouseButton.LeftButton ) and (self.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable): # Only move if the item is selectable, and the mouse left button is clicked. https://github.com/qt/qtbase/blob/dev/src/widgets/graphicsview/qgraphicsitem.cpp if ((event->buttons() & Qt::LeftButton) && (flags() & ItemIsMovable)) {
     #         print('LAYERSITEM.MOUSEMOVEEVENT')

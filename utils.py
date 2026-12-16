@@ -61,11 +61,13 @@ app = QApplication(sys.argv)
 defaultTraceWidth = .2
     
 class Utils: 
-    boardSceneClearance = 1 
-    defaultTraceWidth   = 2
-    defaultTraceClearance = 1
-    padClearance        = 1 
-    lineSnapThreshold = 20 # TODO: make this change with zoom? 
+    boardSceneClearance             = 2
+    traceWidth                      = 2
+    traceClearance                  = 2
+    padClearance                    = 2
+    viaClearance                    = 2 # mm 
+    viaPlatingThickness             = 2 # um typical
+    lineSnapThreshold               = 20 # TODO: make this change with zoom? 
     
     class ItemType(Enum): # Had a circular import error when using isinstance(item, Trace) in via.py and vv in trace.py. Could move traceviapadzone to CI, or use an enum
         Via         = 0
@@ -577,8 +579,7 @@ class Utils:
 
     
     # C:\Users\robby\OneDrive\Saura\symbols\netSymbols
-    viaClearance        = .1 # mm 
-    viaPlatingThickness = .2 # um typical
+
     
     class ViaStyle(Enum):
         Through                     = 0 

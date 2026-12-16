@@ -90,7 +90,7 @@ class BoardScene( DrawScene, QGraphicsScene):
         self.setMode(Utils.BoardSceneMode.NormalMode)
 
         self.setActiveNet(self._activeNet)     
-        self.setTraceWidth(Utils.defaultTraceWidth)  
+        self.setTraceWidth(Utils.traceWidth)  
 
 
         

@@ -2,7 +2,7 @@ from utils import *
 from LayersItem import LayersItem
 
 class ClearanceVisualizerItem(QGraphicsPathItem):
-    """An item to visualize clearances. A cVI is a QPainterPathStroker of a path, with round corners, united with that path. cVI's are piecewise approximated. cVI's only purpose is visual, to visualize clearances to the user. cVI's are not involved in actual clearance testing. 
+    """An item to visualize clearances. Takes on a lighter color than its parent item, and is drawn behind its parent, indicating a clearance area. A cVI is a QPainterPathStroker of a path, with round corners, united with that path. cVI's are piecewise approximated. cVI's only purpose is visual, to visualize clearances to the user. cVI's are not involved in actual clearance testing. 
     A QPPS with round corners is a minkowski sum of a path and a circle. Using a stroker, aka buffer, which is then unioned with the origional path, is handy because otherwise ViaTraceZonePad would each need tailored clearanceItems. 
     Intentionally called clearanceVisualizerItem not clearanceItem to denote only purpose is visualization. """
 

@@ -24,7 +24,8 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         self._net                   = None 
 
         self.setAcceptHoverEvents(True)
-            
+
+
     def setPos(self, *args, **kwargs):
         super().setPos(*args, **kwargs) # Move to proposed position
         if self.scene():
@@ -506,7 +507,8 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         self.insertIntoRtree()
         
     def setClearanceBounds(self):
-        rect = self.boundingRect().adjusted(-self.clearance()/2,-self.clearance()/2, self.clearance(), self.clearance())
+        # rect = self.boundingRect().adjusted(-self.clearance()/2,-self.clearance()/2, self.clearance(), self.clearance()) # pretty sure this wrong
+        rect = self.boundingRect().adjusted(-self.clearance(),-self.clearance(), self.clearance(), self.clearance())
         sceneRect = self.mapToScene(rect).boundingRect()
         self._clearanceBounds = (sceneRect.left() , sceneRect.top() , sceneRect.right() , sceneRect.bottom() ) 
 
