@@ -19,7 +19,7 @@ class View(QGraphicsView):
         # self.verticalScrollBar().setRange(-100000, 100000)
         self.setSceneRect(-10000, -10000, 20000, 20000)
 
-        dpi = qApp.screens()[0].physicalDotsPerInch()
+        # dpi = qApp.screens()[0].physicalDotsPerInch()
 
 
     def wheelEvent(self, event): # Wheel as in mouseWheel 
@@ -35,7 +35,7 @@ class View(QGraphicsView):
             return
 
         self.scale(scaleFactor, scaleFactor) 
-
+        
 
     def mousePressEvent(self, event): 
         """Reimplement to set drag mode to ScrollHandDrag or RubberBandDrag, based on whether lmb or rmb is pressed"""

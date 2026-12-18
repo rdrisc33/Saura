@@ -14,6 +14,7 @@ class ClearanceVisualizerItem(QGraphicsPathItem):
         stroker = QPainterPathStroker()
         stroker.setCapStyle(Qt.RoundCap)
         stroker.setWidth(parent.clearance()*2) # *2 bc the stroker puts half its width to either side-- and we don't care about the inner sider
+        stroker.setCurveThreshold(.01) # default .25. Causes smoother curve approximations.
 
 # Create stroke/buffer
         stroke = stroker.createStroke(parent.shape()) # Note that QPPS does a 'double sided' offset; its hollow. Convert to fill polygon then use that as our shape  See saura notes on QPPS(LINK)

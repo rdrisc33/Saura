@@ -91,9 +91,10 @@ class BoardScene( DrawScene, QGraphicsScene):
 
         self.setActiveNet(self._activeNet)     
         self.setTraceWidth(Utils.traceWidth)  
+    def update(self, x, y, w, h):
+        return super().update(x, y, w, h)
 
 
-        
     def showingLayers(self): 
         return self._showingLayers
     def setShowingLayers(self, showingLayers):

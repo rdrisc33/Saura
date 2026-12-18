@@ -61,12 +61,15 @@ app = QApplication(sys.argv)
 defaultTraceWidth = .2
     
 class Utils: 
+
+    dpmm                            = qApp.screens()[0].physicalDotsPerInch()/25.4
+    dpi                             = qApp.screens()[0].physicalDotsPerInch()
     boardSceneClearance             = 2
     traceWidth                      = 2
     traceClearance                  = 2
     padClearance                    = 2
     viaClearance                    = 2 # mm 
-    viaPlatingThickness             = 2 # um typical
+    viaPlatingThickness             = .02 # mm typical
     lineSnapThreshold               = 20 # TODO: make this change with zoom? 
     
     class ItemType(Enum): # Had a circular import error when using isinstance(item, Trace) in via.py and vv in trace.py. Could move traceviapadzone to CI, or use an enum

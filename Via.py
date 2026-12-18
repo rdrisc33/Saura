@@ -37,11 +37,19 @@ class Via(ConnectivityItem, QGraphicsItem):
 
         self.octagonalBuffer(self.clearance(), 40)
         self._clearanceItem = ClearanceVisualizerItem( self)
-                
+
+    def shape(self): 
+        path = QPainterPath()
+        # path.addEllipse(QPointF(),  self.outerRadius()+ self.clearance(), self.outerRadius() + self.clearance() ) 
+        path.addEllipse(QPointF(0,0),  self.outerRadius(), self.outerRadius()) 
+        return path 
+    
     def boundingRect(self):
         # print('VIA.BOUNDINGRECT:', self._boundingRect)
         return self._boundingRect 
-        
+
+    # def paint(self,painter,option,widget):
+    #     pass
     def paint(self, painter, option, widget): # QGraphicsItem.paint reimplementation to draw the aspects of a via: a clearance indicator and some colored circles. Be sure to use QRectFs, or, all values will be cast to int
 # #DrawClearance Nah I will leave this to a child item clearanceItem
         # painter.setPen(QPen(QColor(self._color).lighter(150), 0))
@@ -125,40 +133,10 @@ class Via(ConnectivityItem, QGraphicsItem):
         
         return octagon
     
-    # def octagonalBuffer(self):
-    #     # See Kicad.pns_utils.ConvexHull
         
-    #     bufferDistance = self.clearance() + self.scene().traceWidth() / 2
-    #     box = self.boundingRect().adjusted(bufferDistance, bufferDistance, -bufferDistance, -bufferDistance).normalized()
-
-    #     topRightLine = QLineF(box.topRight(), box.topRight() + QPointF(box.height() , -box.height())) 
-    #     nearestPoint = self.nearestPoint(line = topRightLine)
-    #     distance = Utils.distance(nearestPoint, box.topRight())
-    #     moveBy = topRightLine.normalVector().setLength(distance - self.clearance())
-    #     moveBy = QPointF(moveBy.dx() , moveBy.dy() )
-    #     topRightLine = QLineF(topRightLine.p1() + moveBy , topRightLine.p2() + moveBy)
-
-
-    #     path = QPainterPath()
-    #     path.moveTo(topRightLine.p1())
-    #     path.lineTo(topRightLine.p2())
-    #     # path.lineTo(rightLine.p1())
-    #     # path.lineTo(rightLine.p2())
-    #     # path.
         
-    #     octagonalItem = QGraphicsPathItem(path)
-    #     self.scene().addItem(octagonalItem)
         
 
-        
-        
-        
-        
-    def shape(self): 
-        path = QPainterPath()
-        # path.addEllipse(QPointF(),  self.outerRadius()+ self.clearance(), self.outerRadius() + self.clearance() ) 
-        path.addEllipse(QPointF(),  self.outerRadius(), self.outerRadius()) 
-        return path 
 
     def setColor(self, color): 
         self._color = color
