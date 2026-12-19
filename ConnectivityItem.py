@@ -7,18 +7,11 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
     def __init__(self, clearance, layers, *args, **kwargs): 
         self._clearance = clearance # setClearance Explicitly NOT called in constructor, b/c setClearance relies on board.scene()'s rtree, and item may not have a scene upon construction. 
         super().__init__(layers, *args, **kwargs)
-        # self.takeOnNet          = Net() 
         self.takeOnNet          = None
         self._terminals             = None 
         self._nonNullNets           = None 
-        # self._sceneTerminal         = None      # 3-Tuple (scenePosX,scenePosY,layer) 
-        # self._sceneTerminals        = None      # self.terminals are point(s) on a pad, via, which are connectable. Ex TraceItem self.terminals are p1,p1. Via self.terminals are center aka origin, pad self.terminals are pad origin(NOT necessarily pad centroid, think solder bridge pads), and Footprint self.terminals are pads/vias contained in the footprint
-        # self._stroker                = None      # QGraphicsPolygonItem representing item's shape, buffered by (mostLikely) scene.tracewidth
-        # self._sceneStroker           = None      # A QPolygonF(?) representing item's shape, buffered by .bufferDistance(), in scene coordinates 
         self._bounds                = None      # A 4-tuple(left top right bottom). unbuffered. used by ... ?
         self._sceneBounds           = None      # A 4-tuple(left top right bottom), buffered by .bufferDistance(). Used in the rtree
-        # self._bufferedBounds        = None      # A 4-tuple(left top right bottom) buffered by .bufferDistance(). local coordinates 
-        # self._sceneBufferedBounds   = None      # ._bufferedBounds in scene coordinates
         self._id                    = None 
         self._clearanceBounds       = None
         self._net                   = None 
@@ -219,43 +212,6 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
             return True 
         return False 
 
-    # def illegalClearanceIntrusions(self):
-    #     """Returns a list of illegal clearance intrusions 
-    #     """
-    #     illegals = [] 
-    #     hitItems = self.queryRtrees()
-    #     for hitItem in hitItems: 
-    #         if hitItem == self: 
-    #             continue 
-    #         # intrudes , isLegal = self.clearanceIntrusionWithItem(hitItem)
-    #         if self.illegalClearanceIntrusionWithItem(hitItem):
-    #             illegals.append(hitItem)
-    #     return illegals
-
-    # def illegalClearanceIntrusionWithItem(self, item):
-    #     """Returns True if there is an illegal clearance intrusion with item, else returns False. 
-    #     I think this saves compute(Q: ever significant?) bc can skip collision testing of items of same net
-    #     """
-    #     if not isinstance(item, ConnectivityItem):
-    #         return False
-
-    #     layerMatch = False 
-    #     for layer in self.layers(): 
-    #         for otherLayer in item.layers(): 
-    #             if layer == otherLayer: 
-    #                 layerMatch = True 
-
-    #     if not layerMatch: 
-    #         return False 
-
-    #     if self.isJoinableWith(item):
-    #         return False # If they are joinable, clearance Intrusions are legal 
-
-    #     if self.collidesWithItem( item, clearance = max(self.clearance(), item.clearance())):
-    #         return True 
-
-    #     return False 
-        
 
         
 
@@ -449,56 +405,12 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
     def setId(self, id):
         self._id = id
         
-
-    
-
-        
-    # def stroker(self):
-    #     return self._stroker
-    # def setStroker(self):#, bufferDistance = None): 
-    #     """Stroker is a piecewise approx inflation of this shape. Uses QPainterPathStroker. It is a buffer, but not named that, bc buffer is used by Saura for 'true' inflation"""
-            
-    #     stroker = QPainterPathStroker()
-    #     stroker.setWidth(self._bufferDistance)
-    #     stroker.setJoinStyle(Qt.BevelJoin) # ry roundJoin for irl
-    #     stroker.setCapStyle(Qt.FlatCap)
-        
-    #     path = self.shape() 
-    #     path.closeSubpath() # Often, .shape() -> an unclosed shape
-    #     strokerPath = stroker.createStroke(path)
-    #     expandedPath = path.united(strokerPath) #Unite the fillable areas of the paths into one consolidated path
-    #     self._stroker = expandedPath.toFillPolygon()  # convert to a QPolygonF then to a QGPolygonItem.
-
-    # def sceneStroker(self): # OBSOLETE
-    #     return self._sceneStroker
-    # def setSceneStroker(self):
-    #     self._sceneStroker = self.mapToScene(self.stroker())
-
-
-    # def bufferedBounds(self): # OBSOLETE
-    #     return self._bufferedBounds
-    # def setBufferedBounds(self):#, self._bufferDistance=None): # calulate and set new bounds. Bounds describes a bounding rectangle around a shape, in the form of a 4-tuple (xmin ymin xmax ymax), aka (left top right bottom). Bounds is borrowed from how the the python modules Shapely/rtree use bounds; bounds is not from Qt. calculate_bufferedBounds returns the bounds, buffered by self._bufferDistance(most likely = currently selected scene.traceWidth()). The bounds 4-tuple is used bt the rtree module to describe rectangles. Note that, because Qt considers pen_width in .boundingRect, I have to manually set a 0 width pen away from the default width-of-1 pen, else the buffered bounds will be .5 wider than supposed to.
-    #     rect = self.boundingRect().adjusted(-self._bufferDistance,-self._bufferDistance, self._bufferDistance,self._bufferDistance)
-    #     self._bufferedBounds = ( rect.left() , rect.top() , rect.right() , rect.bottom() ) 
-    
-    # def sceneBufferedBounds(self): # OBSOLETE
-    #     return self._sceneBufferedBounds
-    # def setSceneBufferedBounds(self):
-    #     # print('BR:', self.boundingRect())
-    #     rect = self.boundingRect().adjusted(-self._bufferDistance/2,-self._bufferDistance/2, self._bufferDistance, self._bufferDistance)
-    #     # print('RECT', rect)
-    #     bufferedBr = self.mapToScene(rect).boundingRect() # 
-    #     # print('BUFFEREDBR:', bufferedBr)
-    #     self._sceneBufferedBounds = ( bufferedBr.left() , bufferedBr.top() , bufferedBr.right() , bufferedBr.bottom() ) 
-    #     # print('SET SCENE BUFFERED BOUNDS: ', self._sceneBufferedBounds)
-
     def clearanceBounds(self):
         """ Returns a 4-tuple (minX, minY, maxX, maxY) aka (left top right bottom). minY and maxY are top and bottom respectively b/c Qt's positive Y is screen downwards.
         The rtree accepts this 4-tuple, along with an item id, to store spatial info for this item. 
         Note that we must update clearance bounds manually, for the old clearance bounds are required to delete this item from the rtree. We can only update the clearanceBounds after we know we don't need to delete this item from the rtree
         """
         return self._clearanceBounds 
-
 
     def setClearance(self, clearance):
         self.removeFromRtree()
@@ -559,33 +471,6 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
             print('NETSBENEATH:', netsBeneath)
         return netsBeneath
     
-    # def resolveNets(self, nets): # Moved to utils Return True if a net is resolvable from given list of nets 
-    #     nonNullNets = [net for net in nets if net != None] 
-        
-    #     if len(nonNullNets) == 0: # Then net was None, which is allowed
-    #         return None 
-              
-    #     elif len(nonNullNets) == 1: 
-    #         if (self.net() is not None) and (self.net() != nonNullNets[0]): # 
-    #             print(f'UNRESOLVABLE NETS: { nonNullNets[0], self.net()}')
-    #             return 'unresolvable'
-    #         else: 
-    #             print('RESOLVED TO:', nonNullNets[0])
-    #             return nonNullNets[0] 
-            
-    #     elif len(nonNullNets) >1 : 
-    #         return 'unresolvable'
-        
-        # elif isinstance(other, QPoint): # idt this is used
-        #     if any( t == other for t in self.terminals() ): # Initial fast check to see if terminals perfectly align
-        #         return True 
-        #     elif self.contains(other): # (low cost?) check to see if point is within other
-        #         return True 
-        #     # elif self.collidesWithItem No such thing as cWI for a point
-            
-
-    # def connectedNets(self): 
-    #     return self._connectedNets
     def nonNullNets(self):
         return self._nonNullNets
 
@@ -594,98 +479,6 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
             self._connectedNets.extend(child.connectedNets())
             
         return self._connectedNets
-    # def setConnectedNets(self):
-        # self._connectedNets = defaultdict(list)
-        # for copperItems in self.copperItems().values(): 
-        #     for copperItem in copperItems:
-        #         copperItem.setConnectedNets()
-        #         for net, items in copperItem.connectedNets():
-        #             self._connectedNets[net].extend(items)
-        # self._nonNullNets = [net for net in self._connectedNets if not net is None]
-        # print() 
-                            
-                    # 
-
-    # def sceneTerminals(self):#  
-    #     return self._sceneTerminals
-            
-    # def sceneTerminal(self):
-    #     return self._sceneTerminal 
-    # def setSceneTerminal(self):
-    #     self._sceneTerminal = self.scenePos() # (*self.scenePos().toTuple(), self.layer()) # (x, y, layer) 
-
-    # def setSceneTerminals(self): 
-        # self._sceneTerminals = []
-        # print(f'{self}.COPPERITEMS():', self.copperItems())
-        # for layer, copperItems in self.copperItems().items(): 
-        #     for copperItem in copperItems :
-        #         copperItem.setSceneTerminal()
-        #         copperItem.setSceneTerminals()
-        #         self._sceneTerminals.append(copperItem.sceneTerminal())
-    
-    # def layerItems(self): # Moved to FP
-    #     return self._layerItems
-    # def setLayerItems(self, layerItems): 
-    #     self._layerItems = layerItems  
-    # def addLayerItem(self, layerItem):
-    #     # print()
-    #     # print('LAYERITEM:', layerItem)
-    #     self.layerItems()[layerItem.layer()].append(layerItem)
-    # def removeLayerItem(self, layerItem):
-    #     self.layerItems()[layerItem.layer()].remove(layerItem)
-        
-    # def boundingRect(self):
-    #     return self.childrenBoundingRect() or QRectF()
-    # def paint(self, painter, option, widget):
-    #     pass 
- 
-# updateRtree()
-# setSceneBuffer()
-# setTerminals()
-# setSceneBounds()  
-
-    # def updateRtrees(self):# Update an existing entry in rtree
-    #     self.removeFromRtrees() # rtree removal demands (id, bounds). Thus we must remove B4 .setSceneBufferedBounds()
-    #     self.setSceneBufferedBounds()
-    #     self.insertIntoRtrees()
-        
-    # def insertIntoRtrees(self):
-    #     for layer in self.layers(): 
-    #         self.scene().rtrees[layer].insert(self.id() , self.sceneBufferedBounds())
-            
-    # def removeFromRtrees(self): 
-    #     for layer in self.layers(): 
-    #         self.scene().rtrees[layer].delete(self.id() , self.sceneBufferedBounds())# rtree removal demands (id, bounds). Thus we must remove B4 .setSceneBufferedBounds()
-    
-    # def containsTerminal(self, terminal): # returns true if layers match and terminal pos is contained within shape. terminal: (layer:str, pos:QPoint)
-    #     terminalPos = terminal['pos']
-    #     terminalLayer = terminal['layer']
-    #     if terminalLayer in self.layers(): 
-    #         if self.contains(terminalPos): # QGraphicsItem.contains()
-    #             return True 
-    #     return False 
-        
-
-    # def setShowingLayers(self, layers): 
-
-    #     for layer, layer_items in self.copperItems().items():
-    #         if layer in layers: 
-    #             for layer_item in layer_items: 
-    #                 layer_item.show()
-    #         else: 
-    #             for layer_item in layer_items:
-    #                 layer_item.hide()
-            
-
-    # def addLayer(self, layer):
-    #     self._layers.append(layer)
-    # def removeLayer(self, layer):
-    #     self._layers.remove(layer)
-          
-    # def mousePressEvent(self, event):
-    #     self.moveStart = event.scenePos()
-    #     self.offset = event.scenePos() - self.scenePos() 
-    #     super().mousePressEvent(event) # Does not prevent jumping bug # Note base implementation of mPE handles offsets while moving
     
     def hoverEnterEvent(self, event):
         self.setToolTip(f"Net: {self.net()}")
@@ -705,16 +498,3 @@ class ConnectivityRectItem(ConnectivityItem, AdjustableRect): # Basically a dood
         self._lineWidth = lineWidth 
 
         self.setPen(QPen(Utils.layerColors[self.layers()[0]] , self._lineWidth))
-        # print()
-        # print('SELF.RECT:', self.rect())
-        # for layer in self.layers(): 
-        #     print('LAYER:', layer)
-        #     rectItem = QGraphicsRectItem(self, self.rect())
-        #     rectItem.setPen(QPen(Utils.layerColors[layer] , self._lineWidth))
-    # def sceneTerminals(self): # As a connectivityItem, We must implement sceneTerminals. Because there's not well defined endpoints for a rect, at least for now, there are no terminals, so return emptylist.
-    #     return []
-
-
-# from AdjustablePath import AdjustablePath 
-# class ConnectivityPathItem(ConnectivityItem ,AdjustablePath):
-    
