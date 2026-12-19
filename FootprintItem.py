@@ -482,7 +482,7 @@ class FootprintItem(Reference, QGraphicsItem):
 class Pad(ConnectivityItem, QGraphicsItem):
 
     # def __init__(self, elem, parent): 
-    def __init__(self, name, geometry, parent, layers, padShape='rect', rotation=0, clearance = Utils.padClearance):  # parent: the Footprint to which this pad belongs 
+    def __init__(self, name, geometry, parent, layers, padShape='rect', rotation=0, clearance = Utils.presets['default']['clearance']):  # parent: the Footprint to which this pad belongs 
         # shape: the QRectF or QPolygonF or QPainterPath which describes this pad's shape 
         # padShape: needed when shape is an ellipse( circle ) to distinguish from QRectF
         self._itemType = Utils.ItemType.Pad
@@ -519,7 +519,7 @@ class Pad(ConnectivityItem, QGraphicsItem):
 
         rotation =      float(elem.get('angle', 0))
         padShape =      elem.get('shape').lower().strip()
-        clearance =     elem.get('clearance', Utils.padClearance) 
+        clearance =     elem.get('clearance', Utils.presets['default']['clearance']) 
         name =          elem.get('name') # Kicad calls the pad name 'number'
         left =          float(elem.get('left')) 
         top =           float(elem.get('top')) 

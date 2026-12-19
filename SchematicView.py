@@ -1,11 +1,11 @@
-from View import View 
+from ManipulableView import ManipulableView 
+from PhysicalDimensionView import PhysicalDimensionView
 from utils import * 
 
-class SchematicView(View):
-    # gridSpacing = Utils.schematicGridSpacing
-    # tickSpacing = Utils.schematicTickSpacing 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, * kwargs)
+class SchematicView(PhysicalDimensionView, ManipulableView):
+
+    def __init__(self, unit='mm', parent=None):
+        super().__init__( unit=unit, parent=parent)
 
     def drawBackground(self, painter, rect): 
 

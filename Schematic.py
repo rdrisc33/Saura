@@ -13,7 +13,7 @@ class Schematic(QWidget): # Intended to be a stackedWidget in the mainwindows ce
         super().__init__()
         self.setAcceptDrops(True) # Bc the View wants to accept drops, we also need to let the schematic widget accept drops(?)
         # self._view = MyView(self)
-        self._view = SchematicView(self)
+        self._view = SchematicView(parent=self)
         self._scene = SchematicScene(self)
         # self._scene.added_part.connect(board._scene.add_part()) Need to .connect to the board's _scene's .addPart function at a level where we have access to it; cannot access here.
         self._view.setScene(self._scene) # Fun Fact _view does NOT take ownership of _scene

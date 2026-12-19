@@ -4,6 +4,7 @@ from Net import Net
 
 class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRectItem, etc. Not useful by itself
     # def __init__(self, layers, net, clearance, *args, **kwargs) # Should CI constructor deal with layers, net and clearance? Unsure
+    
     def __init__(self, clearance, layers, *args, **kwargs): 
         self._clearance = clearance # setClearance Explicitly NOT called in constructor, b/c setClearance relies on board.scene()'s rtree, and item may not have a scene upon construction. 
         super().__init__(layers, *args, **kwargs)
@@ -17,7 +18,6 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         self._net                   = None 
 
         self.setAcceptHoverEvents(True)
-
 
     def setPos(self, *args, **kwargs):
         super().setPos(*args, **kwargs) # Move to proposed position
@@ -233,7 +233,7 @@ class ConnectivityItem(LayersItem): # Base class of TR ZN VA PD & ConnectivityRe
         print()
         print('CONNECTIVITYITEM.MME')
         if (event.buttons() & Qt.MouseButton.LeftButton ) and (self.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable): # Only move if the item is movable, and the mouse left button is clicked. https://github.com/qt/qtbase/blob/dev/src/widgets/graphicsview/qgraphicsitem.cpp if ((event->buttons() & Qt::LeftButton) && (flags() & ItemIsMovable)) {
-            pos = self.scene().snapToGrid(event.scenePos() - self._offset )
+            pos = self.scene().snapToGrid(event.scenePos() + self._offset )
             self.tentativeMove(pos, event) # Try to move to pos, as long as we detect no net collisions  
         
     def tentativeMove(self, pos, event): # Move here but move back if there are obstructions # This implementation really only suits via&zone. trace don't move like them, and pad never mouseMoves. 

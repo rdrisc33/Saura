@@ -2,31 +2,18 @@ from PySide6.QtWidgets import*
 from PySide6.QtGui import *
 from PySide6.QtCore import *
 
-# from MyView import MyView
 from BoardView import BoardView 
-# from MyScene import MyScene
 from FootprintItem import FootprintItem
 from BoardScene import BoardScene
 from utils import Utils 
-# from LayersVisibilityControlWidgetOld import LayersVisibilityControlWidget
 from LayersVisibilityWidget import LayersVisibilityWidgetScrollWindow
 
 import sys
 import os
 
-class Board(QWidget): # Board goes in the stacked widget centralWidget of the MainWindow. Shares stackedwidget with  MySchematic and MyFabrication 
-    netclasses = {
-        'default': 
-            {'units': 'mm', 
-            'clearance': 0.2 ,
-            'track_width': 0.2 ,
-            'via_size': 0.6 ,
-            'via_hole': 0.3 ,
-            'u_via_size': 0.3 ,
-            'u_via_hole': 0.1 ,
-            'dp_width': 0.2 ,
-            'dp_gap': 0.25 } ,
-        }
+class Board(QWidget): # Board goes in the stacked widget centralWidget of the MainWindow. Shares stackedwidget with  Schematic and Fabrication 
+    
+    
     
     def __init__(self):
         super().__init__()

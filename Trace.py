@@ -5,6 +5,7 @@ from NonConnectivityItem import NonConnectivityItem
 import itemCollisions 
 
 class Trace(ConnectivityItem, QGraphicsLineItem): 
+    
     def __init__(self, layers, traceWidth, clearance, net=None, parent=None, *args, **kwargs ): 
         self._itemType = Utils.ItemType.Trace
         self._traceWidth = traceWidth

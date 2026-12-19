@@ -9,7 +9,8 @@ from Net import Net
 
 # When using painter.drawEllipse(), there is an int overload, and a float overload, and Qt will choose which one to use based on whether its passed a QPoint or a QPointF so be sure to use QPointF! 
 class Via(ConnectivityItem, QGraphicsItem):
-    def __init__(self, outerDiameter, innerDiameter, clearance=Utils.viaClearance, layers=Utils.copperLayers, net=None,parent=None):# layers : A via may exist on all or some layers, default all # clearance: default 1mm
+    """Represents a via on a pcb. """
+    def __init__(self, diameter, holeDiameter, clearance=Utils.presets['default']['clearance'], layers=Utils.copperLayers, net=None,parent=None):# layers : A via may exist on all or some layers, default all # clearance: default 1mm
         self._itemType = Utils.ItemType.Via
         
         super().__init__( clearance= clearance, layers = layers)
@@ -20,12 +21,12 @@ class Via(ConnectivityItem, QGraphicsItem):
         self._color = Utils.layerColors[self.layers()[0]]
         
         
-        self._outerDiameter = outerDiameter
-        self._innerDiameter = innerDiameter
+        self._diameter = diameter
+        self._holeDiameter = holeDiameter
         self._clearance = clearance
 
         # self._boundingRect = QRectF(-(self.outerRadius()+clearance), -(self.outerRadius()+clearance) , self.outerDiameter()+clearance*2 , self.outerDiameter()+clearance*2) # Must include clearance in BR so we can redraw the clearance circle w/o artifacts. ( Q: since clearance is drawn by a childItem, do we need to include it at the parent level? A: ya pretty sure A: No we do not)
-        self._boundingRect = QRectF( - self.outerRadius(), -self.outerRadius(), self.outerDiameter() , self.outerDiameter())
+        self._boundingRect = QRectF( - self.radius(), -self.radius(), self.diameter() , self.diameter())
 
 
         self.setFlags(QGraphicsItem.ItemIsMovable | QGraphicsItem.ItemIsSelectable)# | QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges)  # Cannot set QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges flag in LayersItem, I think bc QGI has not been instantiated by that point 
@@ -33,6 +34,7 @@ class Via(ConnectivityItem, QGraphicsItem):
         self._netItem = QGraphicsSimpleTextItem(self)
         self._netItem.setZValue(2) # Above 0 and 1 
         self._netItem.setBrush(QColor(0, 0, 0, 100) ) #pale black text
+        self._netItem.setFont(QFont('Seguoe UI', self.diameter()-self.holeDiameter()))
         self.setNet(net)
 
         self.octagonalBuffer(self.clearance(), 40)
@@ -41,30 +43,29 @@ class Via(ConnectivityItem, QGraphicsItem):
     def shape(self): 
         path = QPainterPath()
         # path.addEllipse(QPointF(),  self.outerRadius()+ self.clearance(), self.outerRadius() + self.clearance() ) 
-        path.addEllipse(QPointF(0,0),  self.outerRadius(), self.outerRadius()) 
+        path.addEllipse(QPointF(0,0),  self.radius(), self.radius()) 
         return path 
     
     def boundingRect(self):
         # print('VIA.BOUNDINGRECT:', self._boundingRect)
         return self._boundingRect 
 
-    # def paint(self,painter,option,widget):
-    #     pass
     def paint(self, painter, option, widget): # QGraphicsItem.paint reimplementation to draw the aspects of a via: a clearance indicator and some colored circles. Be sure to use QRectFs, or, all values will be cast to int
 # #DrawClearance Nah I will leave this to a child item clearanceItem
         # painter.setPen(QPen(QColor(self._color).lighter(150), 0))
         # painter.setBrush(Qt.BrushStyle.NoBrush)
         # painter.drawEllipse(QPointF(0,0), self.outerRadius()+ self.clearance(), self.outerRadius()+self.clearance())
-#DrawOuter
+#Draw Outer
         painter.setPen(Qt.NoPen)
         painter.setBrush(QBrush(self._color, bs=Qt.BrushStyle.SolidPattern))
-        painter.drawEllipse(QPointF(0,0), self.outerRadius() , self.outerRadius())
-# DrawAesthetic
-        painter.setBrush(QColor(230,230,230)) # Gray
-        painter.drawEllipse(QPointF(0,0), self.innerRadius()+Utils.viaPlatingThickness , self.innerRadius()+Utils.viaPlatingThickness)
-# DrawInner
+        painter.drawEllipse(QPointF(0,0), self.radius() , self.radius())
+# Draw hole
         painter.setBrush(QColor(255,215,0)) # Gold
-        painter.drawEllipse(QPointF(0,0), self.innerRadius(), self.innerRadius())
+        painter.drawEllipse(QPointF(0,0), self.holeRadius(), self.holeRadius())
+# DrawAestheticViaPlating
+        viaPlatingThickness = .02 
+        painter.setBrush(QColor(230,230,230)) # Gray
+        painter.drawEllipse(QPointF(0,0), self.holeRadius()-viaPlatingThickness , self.holeRadius()-viaPlatingThickness)
 
 
     def contains(self, pos, clearance=0): # Reimplement QGraphicsItem.contains to provide true shape, not piecewise approximation 
@@ -108,7 +109,7 @@ class Via(ConnectivityItem, QGraphicsItem):
                 
             magV = math.sqrt(vecX**2 + vecY**2) 
 
-            return QPointF( center.x() + vecX / magV * self.outerRadius() , center.y() + vecY / magV * self.outerRadius() )
+            return QPointF( center.x() + vecX / magV * self.radius() , center.y() + vecY / magV * self.radius() )
         elif line: 
             pass
 
@@ -125,7 +126,7 @@ class Via(ConnectivityItem, QGraphicsItem):
         Formally: Return the regular octagon whose inradius r is equal to (clearance + traceWidth/2)"""
         
         bufferDistance = clearance + traceWidth/2
-        r = self.outerRadius() + bufferDistance
+        r = self.radius() + bufferDistance
 
         octagon = Shapes.RegularOctagon.withInradius(r)
         octagonItem = QGraphicsPolygonItem(octagon.points, self)
@@ -145,15 +146,15 @@ class Via(ConnectivityItem, QGraphicsItem):
     def center(self):
         return self.scenePos()
     
-    def outerDiameter(self):
-        return self._outerDiameter 
-    def innerDiameter(self):
-        return self._innerDiameter 
+    def diameter(self):
+        return self._diameter 
+    def holeDiameter(self):
+        return self._holeDiameter 
 
-    def outerRadius(self):
-        return self._outerDiameter/2
-    def innerRadius(self):
-        return self._innerDiameter/2
+    def radius(self):
+        return self._diameter/2
+    def holeRadius(self):
+        return self._holeDiameter/2
     
     def clearance(self):
         return self._clearance

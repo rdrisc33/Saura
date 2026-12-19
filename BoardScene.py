@@ -25,16 +25,7 @@ class BoardScene( DrawScene, QGraphicsScene):
     # * 1 bc IDK what the boardScene grid step should be, and * 1 makes for a 1mm grid step.
     grid_spacing_pixels=  dpi * Utils.gridPt1mm # the spacing at which to snap to. 
     gridSpacingMm = .1 # as in .1mm
-    # print('BOARDSCENE.grid_spacing:', grid_spacing)
     tick_spacing = dpi / 25.4 # The spacing at which to draw tick marks 
-    # filegrid_spacing = 1.27 # kicad symbols are designed on.05inche grid,  with metric mm measurements. .05inches = 1.27mm 
-    # dpi = app.instance().screens()[0].physicalDotsPerInch()  # app.instance() -> a global pointer to the application instance. Equivalent to 'qApp'. Must go AFTER app instance instantiation. 
-    # scenegrid_spacing = ( ( dpi/25.4 ) * 4 ) # equals approx 17.8 on my laptop; a 17.8 pixel wide grid_spacing corresponds to 4mm    
-    # kicad_symbol_scale_factor = 1/filegrid_spacing * scenegrid_spacing # scale_factor = 1/1.27 * 50 
-    # grid_spacing = ( ( dpi/25.4 ) * 1 ) # The default grid for the board should be ? mm 
-    # dropped_part = Signal(dict)
-    # added_footprint = Signal(dict, int) # (part, value) value as in reference_value as in "C3" "R1" "L2" etc. Note app crashed when Signal(MyFootprintItem)-- signals/slots Demand correct typing
-    # I Bet if I ditch these signals, then addItem will work ( I was wrong, still did not work )
     activeNetSet = Signal(str) # activeNet:str
     droppedPart = Signal(dict, QGraphicsSceneDragDropEvent, int) # part, event, source_widget
     deleteComponent = Signal(str , int) # reference, value . As in reference_value which was deleted. 
@@ -46,7 +37,7 @@ class BoardScene( DrawScene, QGraphicsScene):
     def __init__(self, parent = None, *args, **kwargs):
         super().__init__(parent, *args, **kwargs) 
 
-        self.setActiveClearance(Utils.boardSceneClearance) # 4pixels dummy value for now. active clearance is None when nothing is selected. If something actively being drawn, active clearance takes on that item's clearance. Printed on status bar.
+        self.setActiveClearance(Utils.presets['default']['clearance']) # 4pixels dummy value for now. active clearance is None when nothing is selected. If something actively being drawn, active clearance takes on that item's clearance. Printed on status bar.
         self._collidingCourtyards = set()
 # self.courtyardItems = {'Front':[] , 'Back':[]}
         
@@ -90,7 +81,7 @@ class BoardScene( DrawScene, QGraphicsScene):
         self.setMode(Utils.BoardSceneMode.NormalMode)
 
         self.setActiveNet(self._activeNet)     
-        self.setTraceWidth(Utils.traceWidth)  
+        self.setTraceWidth(Utils.presets['default']['traceWidth'])  
     def update(self, x, y, w, h):
         return super().update(x, y, w, h)
 
@@ -584,7 +575,7 @@ class BoardScene( DrawScene, QGraphicsScene):
 
     def addViaModeMouseMoveEvent(self, event): 
         print('AVMMME')
-        self.via.tentativeMove( self.snapToGrid(event.scenePos()) )# MOve here, as long as no conflicts
+        self.via.tentativeMove( self.snapToGrid(event.scenePos()), event)# MOve here, as long as no conflicts
 
     def mouseDoubleClickEvent(self, event):
         print()
@@ -619,7 +610,10 @@ class BoardScene( DrawScene, QGraphicsScene):
             self.seeker.setPen(QPen(Qt.red , 0))
         elif mode == Utils.BoardSceneMode.AddViaMode: 
             print('ENTERED ADD VIA MODE')
-            self.via = Via(40,20 , 4, Utils.copperLayers, '3V3')
+            diameter = Utils.presets['default']['viaDiameter']
+            holeDiameter = Utils.presets['default']['viaHoleDiameter']
+            clearance = Utils.presets['default']['clearance']
+            self.via = Via(diameter, holeDiameter, clearance, Utils.copperLayers, '3V3')
             self.addItem(self.via) 
             self.via.setPos(0,0) # TODO maybe set to center of viewport? 
             # self.views()[0].setMouseTracking(True) # mouseMoveEvent fires while no mouse button pressed down 

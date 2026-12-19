@@ -1,16 +1,16 @@
-from View import View 
+from ManipulableView import ManipulableView 
+from PhysicalDimensionView import PhysicalDimensionView
 from PySide6.QtCore import *
 from PySide6.QtWidgets import* 
 from PySide6.QtGui import *
 from utils import * 
 
-class BoardView(View):
+class BoardView(PhysicalDimensionView, ManipulableView):
     # gridSpacing = Utils.boardGridSpacing #default 4 as in 4mm
     tickSpacing = Utils.boardTickSpacing #default 4 as in 4mm
     
     def __init__(self, *args, **kwargs ):
         super().__init__(*args, **kwargs)
-        self.setCursor(Qt.CursorShape.CrossCursor) # For some reason this takes effect only at the borders of the BV...
 
     def drawBackground(self, painter, rect): 
 

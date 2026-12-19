@@ -62,14 +62,79 @@ defaultTraceWidth = .2
     
 class Utils: 
 
+    viewZoomMin                     = .01   # 100x zoomed out 
+    viewZoomMax                     = 100   # 100x zoomed in
     dpmm                            = qApp.screens()[0].physicalDotsPerInch()/25.4
     dpi                             = qApp.screens()[0].physicalDotsPerInch()
-    boardSceneClearance             = 2
-    traceWidth                      = 2
-    traceClearance                  = 2
-    padClearance                    = 2
-    viaClearance                    = 2 # mm 
-    viaPlatingThickness             = .02 # mm typical
+
+# All defaults in mm. All defaults are clearance values which are generally considered attainable at any fab.
+    # defaultTraceWidth               = .2
+    # defaultViaDiameter              = .6 
+    # defaultViaHoleDiameter          = .3
+
+    # defaultClearance                = .15      # Between copper of different nets. Copper of the same net can/will join up
+    # defaultViaAnnularWidth          = .3       # A via's annular width is the distance between the via's diameter and its hole diameter
+    # defaultCopperToHoleClearance    = .25      #
+    # defaultCopperToEdgeClearance    = 0        # Usually copper can go right up to the edge 
+    
+    # defaultSilkClearance            = 0     # Silk items generally will overlap
+    # defaultSilkTextHeight           = .8
+    # defaultSilkTextThickness        = .8
+    
+    # defaultuViaDiameter              = .25     # A microVia or uVia is a smaller via which uses different manufacturing methods compared to standard vias, such as being laser drilled rather than conventionally drilled.
+    # defaultuViaHoleDiameter          = .15
+    
+    # viaPlatingThickness             = .02 # mm typical
+    presets = { # Spatial presets. What sizes and clearances do you want your items to have? I want a ignorable spacing preset that I can override, set rule areas to, etc. Kicad calls it netClass. netRules netGuides Guidelines DensityGuides DensitySettings DensityRules
+        # idea: Spacing presets can be used as rules, like for rule areas, which cannot be overwritten, or as guidelines, which can be overwritten. Um I think just have rules and overwrite if needed.
+        # Oft a bad idea to design to the process floor--leave some room to make fabrication ezr and cheaper 
+        # dp: differential pairs
+        # Avion says HDI via-Cu clearance, with 1oz, standardEtch, is .15mm.  https://www.aivon.com/blog/pcb-design/hdi-via-to-copper-clearance-common-design-errors-to-avoid/ 
+        # Settings for 500V AC would include dielectric settings and creepage settings. For later. 
+        
+        'default': 
+            {'unit': 'mm', 
+            'clearance': 0.2 ,
+            'traceWidth': 0.2 ,
+            'viaDiameter': 0.6 ,
+            'viaHoleDiameter': 0.3 ,
+            'uViaDiameter': 0.25 ,
+            'uViaHole': 0.15,
+            'dp_width': 0.2 , 
+            'dp_gap': 0.25 } ,
+            
+        'maxDensitySMD': 
+            {'unit': 'mm',
+            'clearance': 0.15 ,
+            'track_width': 0.15,
+            'via_size': 0.6 ,
+            'via_hole': 0.3 ,
+            'u_via_size': 0.3 ,
+            'u_via_hole': 0.1 ,
+            'dp_width': 0.2 ,
+            'dp_gap': 0.25 } , 
+
+        'HighDensitySMD':
+        {},
+            
+        'StandardDensitySMD': 
+        {},
+        'HDIStandard': 
+        {'units': 'mm', 
+         'uViaToCu Clearance': '.15mm'},
+         
+        'HDIMax': # Oft a bad idea to design to the process floor -- leave some room when able 
+        {'units': 'mm',
+         'uViaToCuClearance': .1,
+         },
+         
+        'HighVoltage': 
+        {},
+        
+        }
+
+
+    
     lineSnapThreshold               = 20 # TODO: make this change with zoom? 
     
     class ItemType(Enum): # Had a circular import error when using isinstance(item, Trace) in via.py and vv in trace.py. Could move traceviapadzone to CI, or use an enum

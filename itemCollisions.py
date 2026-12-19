@@ -38,7 +38,7 @@ def tracePadCollision(trace, pad, clearance):
 
 
 def viaContains(via, point, clearance):
-    circle = Circle(via.center() , via.outerRadius() + clearance) 
+    circle = Circle(via.center() , via.holeRadius() + clearance) 
     return shapeCollisions.pointInCircle(circle, point)
     
 def viaViaCollision(via1, via2, clearance): #considerClearance):
@@ -47,8 +47,8 @@ def viaViaCollision(via1, via2, clearance): #considerClearance):
     # if considerClearance:
     #     clearance = max(via1.clearance(), via2.clearance())
             
-    circle1 = Circle( via1.center() , via1.outerRadius() + clearance)  # Bake clearance into circle1. clearance need only be applied once, to one of the two shapes
-    circle2 = Circle( via2.center() , via2.outerRadius()) 
+    circle1 = Circle( via1.center() , via1.radius() + clearance)  # Bake clearance into circle1. clearance need only be applied once, to one of the two shapes
+    circle2 = Circle( via2.center() , via2.radius()) 
 
     collision = shapeCollisions.circleCircleCollision(circle1 , circle2)
     
@@ -60,7 +60,7 @@ def viaViaCollision(via1, via2, clearance): #considerClearance):
 def viaTraceCollision(via, trace, clearance):# considerClearance):
 
         
-    circle = Circle(via.center(), via.outerRadius() + clearance)
+    circle = Circle(via.center(), via.radius() + clearance)
     capsule = Capsule(trace.p1() , trace.p2() , trace.traceWidth() / 2)
     print('CAPSULE:', capsule.A, capsule.B, capsule.radius)
 
